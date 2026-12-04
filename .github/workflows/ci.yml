@@ -1,0 +1,106 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gate:
+    name: Gate
+    # GitHub-hosted only: this is a public repository, and pull requests from forks run here.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    # Build tools come from a pinned container, not the runner image: Ubuntu 24.04 (the official
+    # image via ECR Public), pinned by index digest, built 2026-10-25.
+    container:
+      image: public.ecr.aws/docker/library/ubuntu@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852
+    defaults:
+      run:
+        shell: bash
+    env:
+      # rustup-init is a trust root: pinned, and its SHA-256 checked before it runs.
+      RUSTUP_INIT_VERSION: "1.29.3"
+      RUSTUP_INIT_SHA256: "9f608c142e0e38a78957d0661ba1dfaf0b6fb37184cfaa4b9a0aa57af6184282"
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - name: Build tools (Ubuntu signed repositories; git first so the checkout has a .git)
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git gcc libc6-dev python3 zstd
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Rust toolchain (verified rustup-init, version from rust-toolchain.toml)
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/rustup-init" \
+            "https://static.rust-lang.org/rustup/archive/${RUSTUP_INIT_VERSION}/aarch64-unknown-linux-gnu/rustup-init"
+          echo "${RUSTUP_INIT_SHA256}  $RUNNER_TEMP/rustup-init" | sha256sum -c -
+          chmod 0700 "$RUNNER_TEMP/rustup-init"
+          "$RUNNER_TEMP/rustup-init" -y --no-modify-path --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustup" toolchain install
+          "$HOME/.cargo/bin/rustc" --version
+
+      # Caches. Only a push to main writes them: a pull request reads main's entries, but its own
+      # would be readable by that pull request alone. Each is saved before anything else compiles
+      # or runs in this job, so what a run restores is what main's CI built from the same inputs.
+      #
+      # cargo-vet is a trust root: the cached binary is the one install.sh built from the checked
+      # source and lockfile. Preflight checks its version.
+      - name: Restore cargo-vet
+        id: vet-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-vet
+          key: cargo-vet-${{ runner.arch }}-${{ hashFiles('tools/cargo-vet/**', 'rust-toolchain.toml', '.github/workflows/ci.yml') }}
+
+      - name: cargo-vet (reviewed source build, tools/cargo-vet)
+        if: steps.vet-cache.outputs.cache-hit != 'true'
+        run: tools/cargo-vet/install.sh
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.vet-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cargo/bin/cargo-vet
+          key: ${{ steps.vet-cache.outputs.cache-primary-key }}
+
+      - name: Restore the dependency build cache
+        id: target-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/debug
+          key: gate-target-${{ runner.arch }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'rust-toolchain.toml', '.github/workflows/ci.yml') }}
+
+      # On a miss on main: vet as the gate does first, then compile (no test runs) with the gate's
+      # own commands, and drop the workspace's artifacts, which every run rebuilds.
+      - name: Build the dependency cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.target-cache.outputs.cache-hit != 'true'
+        run: |
+          cargo vet --locked
+          python3 -I scripts/check_vet_exemptions.py supply-chain/config.toml
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked --no-run
+          cargo clean --frozen --workspace
+          du -sh target/debug
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.target-cache.outputs.cache-hit != 'true'
+        with:
+          path: target/debug
+          key: ${{ steps.target-cache.outputs.cache-primary-key }}
+
+      - name: Gate (same script as the pre-commit hook)
+        run: scripts/gate.sh

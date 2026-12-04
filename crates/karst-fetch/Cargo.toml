@@ -1,0 +1,24 @@
+[package]
+name = "karst-fetch"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# The hardened connector (rustls with ring, proxies disabled), its timeouts and its resolver
+# hook. aws-smithy-* only: none of the AWS SDK's service, configuration or credential crates.
+aws-smithy-async = { workspace = true, features = ["rt-tokio"] }
+aws-smithy-http-client.workspace = true
+aws-smithy-runtime-api.workspace = true
+aws-smithy-types.workspace = true
+http.workspace = true
+# `rt` for the resolver's blocking lookup.
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }

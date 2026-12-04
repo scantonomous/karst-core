@@ -1,0 +1,716 @@
+{
+ "artifacts": [
+  {
+   "id": "34422d3bd72448f0",
+   "name": "base-files",
+   "version": "12.4+deb12u5",
+   "type": "deb",
+   "foundBy": "dpkg-db-cataloger",
+   "locations": [
+    {
+     "path": "/var/lib/dpkg/status",
+     "accessPath": "/var/lib/dpkg/status",
+     "annotations": {
+      "evidence": "primary"
+     }
+    },
+    {
+     "path": "/var/lib/dpkg/info/base-files.md5sums",
+     "accessPath": "/var/lib/dpkg/info/base-files.md5sums",
+     "annotations": {
+      "evidence": "supporting"
+     }
+    },
+    {
+     "path": "/var/lib/dpkg/info/base-files.list",
+     "accessPath": "/var/lib/dpkg/info/base-files.list"
+    }
+   ],
+   "licenses": [],
+   "language": "",
+   "cpes": [
+    {
+     "cpe": "cpe:2.3:a:base-files:base-files:12.4\\+deb12u5:*:*:*:*:*:*:*",
+     "source": "syft-generated"
+    },
+    {
+     "cpe": "cpe:2.3:a:base-files:base_files:12.4\\+deb12u5:*:*:*:*:*:*:*",
+     "source": "syft-generated"
+    },
+    {
+     "cpe": "cpe:2.3:a:base_files:base-files:12.4\\+deb12u5:*:*:*:*:*:*:*",
+     "source": "syft-generated"
+    },
+    {
+     "cpe": "cpe:2.3:a:base_files:base_files:12.4\\+deb12u5:*:*:*:*:*:*:*",
+     "source": "syft-generated"
+    },
+    {
+     "cpe": "cpe:2.3:a:base:base-files:12.4\\+deb12u5:*:*:*:*:*:*:*",
+     "source": "syft-generated"
+    },
+    {
+     "cpe": "cpe:2.3:a:base:base_files:12.4\\+deb12u5:*:*:*:*:*:*:*",
+     "source": "syft-generated"
+    }
+   ],
+   "purl": "pkg:deb/debian/base-files@12.4%2Bdeb12u5?arch=arm64&distro=debian-12.4",
+   "metadataType": "dpkg-db-entry",
+   "metadata": {
+    "package": "base-files",
+    "source": "",
+    "version": "12.4+deb12u5",
+    "sourceVersion": "",
+    "architecture": "arm64",
+    "maintainer": "Synthetic Maintainer <maintainer@example.invalid>",
+    "installedSize": 340,
+    "files": [
+     {
+      "path": "/etc/debian_version",
+      "digest": {
+       "algorithm": "md5",
+       "value": "00000000000000000000000000000001"
+      },
+      "isConfigFile": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "e6b82355f2ba1c12",
+   "name": "hello",
+   "version": "2.10-3",
+   "type": "deb",
+   "foundBy": "dpkg-db-cataloger",
+   "locations": [
+    {
+     "path": "/var/lib/dpkg/status",
+     "accessPath": "/var/lib/dpkg/status",
+     "annotations": {
+      "evidence": "primary"
+     }
+    },
+    {
+     "path": "/usr/share/doc/hello/copyright",
+     "accessPath": "/usr/share/doc/hello/copyright",
+     "annotations": {
+      "evidence": "supporting"
+     }
+    },
+    {
+     "path": "/var/lib/dpkg/info/hello.md5sums",
+     "accessPath": "/var/lib/dpkg/info/hello.md5sums",
+     "annotations": {
+      "evidence": "supporting"
+     }
+    },
+    {
+     "path": "/var/lib/dpkg/info/hello.list",
+     "accessPath": "/var/lib/dpkg/info/hello.list"
+    }
+   ],
+   "licenses": [
+    {
+     "value": "sha256:81d68b6c7996291a5bbfd2ec2b29bbc83758ca25b8ca30e87b2ac911eca64937",
+     "spdxExpression": "",
+     "type": "concluded",
+     "urls": [],
+     "locations": [
+      {
+       "path": "/usr/share/doc/hello/copyright",
+       "accessPath": "/usr/share/doc/hello/copyright",
+       "annotations": {
+        "evidence": "supporting"
+       }
+      }
+     ]
+    }
+   ],
+   "language": "",
+   "cpes": [
+    {
+     "cpe": "cpe:2.3:a:hello:hello:2.10-3:*:*:*:*:*:*:*",
+     "source": "syft-generated"
+    }
+   ],
+   "purl": "pkg:deb/debian/hello@2.10-3?arch=arm64&distro=debian-12.4",
+   "metadataType": "dpkg-db-entry",
+   "metadata": {
+    "package": "hello",
+    "source": "",
+    "version": "2.10-3",
+    "sourceVersion": "",
+    "architecture": "arm64",
+    "maintainer": "Synthetic Maintainer <maintainer@example.invalid>",
+    "installedSize": 120,
+    "depends": [
+     "libc6 (>= 2.34)"
+    ],
+    "files": [
+     {
+      "path": "/usr/bin/hello",
+      "digest": {
+       "algorithm": "md5",
+       "value": "00000000000000000000000000000002"
+      },
+      "isConfigFile": false
+     },
+     {
+      "path": "/usr/share/doc/hello/copyright",
+      "digest": {
+       "algorithm": "md5",
+       "value": "00000000000000000000000000000003"
+      },
+      "isConfigFile": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "407c0dafdd3ba466",
+   "name": "libkarst1",
+   "version": "2.3-1+b2",
+   "type": "deb",
+   "foundBy": "dpkg-db-cataloger",
+   "locations": [
+    {
+     "path": "/var/lib/dpkg/status",
+     "accessPath": "/var/lib/dpkg/status",
+     "annotations": {
+      "evidence": "primary"
+     }
+    },
+    {
+     "path": "/var/lib/dpkg/info/libkarst1:arm64.md5sums",
+     "accessPath": "/var/lib/dpkg/info/libkarst1:arm64.md5sums",
+     "annotations": {
+      "evidence": "supporting"
+     }
+    }
+   ],
+   "licenses": [],
+   "language": "",
+   "cpes": [
+    {
+     "cpe": "cpe:2.3:a:libkarst1:libkarst1:2.3-1\\+b2:*:*:*:*:*:*:*",
+     "source": "syft-generated"
+    }
+   ],
+   "purl": "pkg:deb/debian/libkarst1@2.3-1%2Bb2?arch=arm64&distro=debian-12.4&upstream=karst-src%402.3-1",
+   "metadataType": "dpkg-db-entry",
+   "metadata": {
+    "package": "libkarst1",
+    "source": "karst-src",
+    "version": "2.3-1+b2",
+    "sourceVersion": "2.3-1",
+    "architecture": "arm64",
+    "maintainer": "Synthetic Maintainer <maintainer@example.invalid>",
+    "installedSize": 64,
+    "files": [
+     {
+      "path": "/usr/lib/aarch64-linux-gnu/libkarst.so.1",
+      "digest": {
+       "algorithm": "md5",
+       "value": "00000000000000000000000000000004"
+      },
+      "isConfigFile": false
+     }
+    ]
+   }
+  }
+ ],
+ "artifactRelationships": [
+  {
+   "parent": "1724d6fde12fdc03295ec00c7c4be2e30e8444075cba7c115bd7f0f853e75f71",
+   "child": "34422d3bd72448f0",
+   "type": "contains"
+  },
+  {
+   "parent": "1724d6fde12fdc03295ec00c7c4be2e30e8444075cba7c115bd7f0f853e75f71",
+   "child": "407c0dafdd3ba466",
+   "type": "contains"
+  },
+  {
+   "parent": "1724d6fde12fdc03295ec00c7c4be2e30e8444075cba7c115bd7f0f853e75f71",
+   "child": "e6b82355f2ba1c12",
+   "type": "contains"
+  },
+  {
+   "parent": "34422d3bd72448f0",
+   "child": "3c1d74d6f3df2b77",
+   "type": "contains"
+  },
+  {
+   "parent": "34422d3bd72448f0",
+   "child": "3e140e9b56072de1",
+   "type": "evident-by",
+   "metadata": {
+    "kind": "primary"
+   }
+  },
+  {
+   "parent": "34422d3bd72448f0",
+   "child": "6f5ed0328f64ef26",
+   "type": "evident-by",
+   "metadata": {
+    "kind": "supporting"
+   }
+  },
+  {
+   "parent": "34422d3bd72448f0",
+   "child": "eb652a1fa1360a21",
+   "type": "evident-by",
+   "metadata": {
+    "kind": "supporting"
+   }
+  },
+  {
+   "parent": "407c0dafdd3ba466",
+   "child": "3e140e9b56072de1",
+   "type": "evident-by",
+   "metadata": {
+    "kind": "primary"
+   }
+  },
+  {
+   "parent": "407c0dafdd3ba466",
+   "child": "551942cc21e6e3fe",
+   "type": "evident-by",
+   "metadata": {
+    "kind": "supporting"
+   }
+  },
+  {
+   "parent": "407c0dafdd3ba466",
+   "child": "9efdaff7c01eb08c",
+   "type": "contains"
+  },
+  {
+   "parent": "e6b82355f2ba1c12",
+   "child": "3e140e9b56072de1",
+   "type": "evident-by",
+   "metadata": {
+    "kind": "primary"
+   }
+  },
+  {
+   "parent": "e6b82355f2ba1c12",
+   "child": "64268137db9833cc",
+   "type": "evident-by",
+   "metadata": {
+    "kind": "supporting"
+   }
+  },
+  {
+   "parent": "e6b82355f2ba1c12",
+   "child": "717b63135ac819a9",
+   "type": "contains"
+  },
+  {
+   "parent": "e6b82355f2ba1c12",
+   "child": "717b63135ac819a9",
+   "type": "evident-by",
+   "metadata": {
+    "kind": "supporting"
+   }
+  },
+  {
+   "parent": "e6b82355f2ba1c12",
+   "child": "8aa073cdf92a857c",
+   "type": "contains"
+  },
+  {
+   "parent": "e6b82355f2ba1c12",
+   "child": "a7e9a4c48e2a4eab",
+   "type": "evident-by",
+   "metadata": {
+    "kind": "supporting"
+   }
+  }
+ ],
+ "files": [
+  {
+   "id": "3c1d74d6f3df2b77",
+   "location": {
+    "path": "/etc/debian_version"
+   },
+   "metadata": {
+    "mode": 664,
+    "type": "RegularFile",
+    "userID": 1000,
+    "groupID": 1000,
+    "mimeType": "text/plain",
+    "size": 5
+   }
+  },
+  {
+   "id": "8aa073cdf92a857c",
+   "location": {
+    "path": "/usr/bin/hello"
+   },
+   "metadata": {
+    "mode": 664,
+    "type": "RegularFile",
+    "userID": 1000,
+    "groupID": 1000,
+    "mimeType": "text/x-shellscript",
+    "size": 21
+   }
+  },
+  {
+   "id": "9efdaff7c01eb08c",
+   "location": {
+    "path": "/usr/lib/aarch64-linux-gnu/libkarst.so.1"
+   },
+   "metadata": {
+    "mode": 664,
+    "type": "RegularFile",
+    "userID": 1000,
+    "groupID": 1000,
+    "mimeType": "text/plain",
+    "size": 19
+   }
+  },
+  {
+   "id": "717b63135ac819a9",
+   "location": {
+    "path": "/usr/share/doc/hello/copyright"
+   },
+   "metadata": {
+    "mode": 664,
+    "type": "RegularFile",
+    "userID": 1000,
+    "groupID": 1000,
+    "mimeType": "text/plain",
+    "size": 26
+   }
+  },
+  {
+   "id": "eb652a1fa1360a21",
+   "location": {
+    "path": "/var/lib/dpkg/info/base-files.list"
+   },
+   "metadata": {
+    "mode": 664,
+    "type": "RegularFile",
+    "userID": 1000,
+    "groupID": 1000,
+    "mimeType": "text/plain",
+    "size": 44
+   }
+  },
+  {
+   "id": "6f5ed0328f64ef26",
+   "location": {
+    "path": "/var/lib/dpkg/info/base-files.md5sums"
+   },
+   "metadata": {
+    "mode": 664,
+    "type": "RegularFile",
+    "userID": 1000,
+    "groupID": 1000,
+    "mimeType": "text/plain",
+    "size": 53
+   }
+  },
+  {
+   "id": "a7e9a4c48e2a4eab",
+   "location": {
+    "path": "/var/lib/dpkg/info/hello.list"
+   },
+   "metadata": {
+    "mode": 664,
+    "type": "RegularFile",
+    "userID": 1000,
+    "groupID": 1000,
+    "mimeType": "text/plain",
+    "size": 110
+   }
+  },
+  {
+   "id": "64268137db9833cc",
+   "location": {
+    "path": "/var/lib/dpkg/info/hello.md5sums"
+   },
+   "metadata": {
+    "mode": 664,
+    "type": "RegularFile",
+    "userID": 1000,
+    "groupID": 1000,
+    "mimeType": "text/plain",
+    "size": 112
+   }
+  },
+  {
+   "id": "551942cc21e6e3fe",
+   "location": {
+    "path": "/var/lib/dpkg/info/libkarst1:arm64.md5sums"
+   },
+   "metadata": {
+    "mode": 664,
+    "type": "RegularFile",
+    "userID": 1000,
+    "groupID": 1000,
+    "mimeType": "text/plain",
+    "size": 74
+   }
+  },
+  {
+   "id": "3e140e9b56072de1",
+   "location": {
+    "path": "/var/lib/dpkg/status"
+   },
+   "metadata": {
+    "mode": 664,
+    "type": "RegularFile",
+    "userID": 1000,
+    "groupID": 1000,
+    "mimeType": "text/plain",
+    "size": 912
+   }
+  }
+ ],
+ "source": {
+  "id": "0000000000000000000000000000000000000000000000000000000000000000",
+  "name": "/fixture/debian",
+  "version": "",
+  "type": "directory",
+  "metadata": {
+   "path": "/fixture/debian"
+  }
+ },
+ "distro": {
+  "prettyName": "Debian GNU/Linux 12 (bookworm)",
+  "name": "Debian GNU/Linux",
+  "id": "debian",
+  "version": "12 (bookworm)",
+  "versionID": "12.4",
+  "versionCodename": "bookworm"
+ },
+ "descriptor": {
+  "name": "syft",
+  "version": "v1.55.0",
+  "configuration": {
+   "catalogers": {
+    "requested": {
+     "default": [
+      "image",
+      "installed",
+      "file"
+     ],
+     "removal": [
+      "deb-archive-cataloger",
+      "rpm-archive-cataloger"
+     ]
+    },
+    "used": [
+     "alpm-db-cataloger",
+     "apk-db-cataloger",
+     "binary-classifier-cataloger",
+     "cargo-auditable-binary-cataloger",
+     "conan-info-cataloger",
+     "conda-meta-cataloger",
+     "dotnet-deps-binary-cataloger",
+     "dotnet-packages-lock-cataloger",
+     "dpkg-db-cataloger",
+     "elf-binary-package-cataloger",
+     "file-content-cataloger",
+     "file-digest-cataloger",
+     "file-executable-cataloger",
+     "file-metadata-cataloger",
+     "go-module-binary-cataloger",
+     "graalvm-native-image-cataloger",
+     "homebrew-cataloger",
+     "java-archive-cataloger",
+     "java-jvm-cataloger",
+     "javascript-package-cataloger",
+     "linux-kernel-cataloger",
+     "lua-rock-cataloger",
+     "nix-cataloger",
+     "pe-binary-package-cataloger",
+     "perl-cpan-installed-cataloger",
+     "php-composer-installed-cataloger",
+     "php-interpreter-cataloger",
+     "php-pear-serialized-cataloger",
+     "portage-cataloger",
+     "python-installed-package-cataloger",
+     "r-package-cataloger",
+     "rpm-db-cataloger",
+     "ruby-installed-gemspec-cataloger",
+     "snap-cataloger",
+     "wordpress-plugins-cataloger"
+    ]
+   },
+   "data-generation": {
+    "generate-cpes": true
+   },
+   "files": {
+    "content": {
+     "globs": null,
+     "skip-files-above-size": 0
+    },
+    "hashers": null,
+    "selection": "owned-by-package"
+   },
+   "licenses": {
+    "coverage": 75,
+    "include-content": "none"
+   },
+   "packages": {
+    "binary": [
+     "python-binary",
+     "python-binary-lib",
+     "pypy-binary-lib",
+     "go-binary",
+     "julia-binary",
+     "julia-binary",
+     "helm",
+     "redis-binary",
+     "valkey-binary",
+     "nodejs-binary",
+     "busybox-binary",
+     "util-linux-binary",
+     "haproxy-binary",
+     "perl-binary",
+     "php-composer-binary",
+     "httpd-binary",
+     "memcached-binary",
+     "traefik-binary",
+     "arangodb-binary",
+     "postgresql-binary",
+     "mysql-binary",
+     "mysql-binary",
+     "mysql-binary",
+     "mysqld-mysql-cluster-legacy-binary",
+     "mysqld-binary",
+     "ndbd-binary",
+     "ndbmtd-binary",
+     "ndb_mgmd-binary",
+     "xtrabackup-binary",
+     "mariadb-binary",
+     "rust-standard-library-linux",
+     "rust-standard-library-macos",
+     "ruby-binary",
+     "erlang-binary",
+     "erlang-alpine-binary",
+     "erlang-library",
+     "swipl-binary",
+     "dart-binary",
+     "deno-binary",
+     "bun-binary",
+     "haskell-ghc-binary",
+     "haskell-cabal-binary",
+     "haskell-stack-binary",
+     "consul-binary",
+     "hashicorp-vault-binary",
+     "nginx-binary",
+     "bash-binary",
+     "openssl-binary",
+     "openldap-search-binary",
+     "qt-qtbase-lib",
+     "gcc-binary",
+     "fluent-bit-binary",
+     "wordpress-cli-binary",
+     "curl-binary",
+     "lighttpd-binary",
+     "proftpd-binary",
+     "zstd-binary",
+     "xz-binary",
+     "gzip-binary",
+     "sqlcipher-binary",
+     "jq-binary",
+     "chrome-binary",
+     "firefox-binary",
+     "ffmpeg-binary",
+     "ffmpeg-library",
+     "ffmpeg-library",
+     "elixir-binary",
+     "elixir-library",
+     "istio-binary",
+     "istio-binary",
+     "grafana-binary",
+     "grafana-binary",
+     "envoy-binary",
+     "mongodb-binary",
+     "ingress-nginx-binary",
+     "filebeat-binary",
+     "metricbeat-binary",
+     "heartbeat-binary",
+     "packetbeat-binary",
+     "auditbeat-binary",
+     "elastic-agent-binary",
+     "krb5-library",
+     "heimdal-krb5-library",
+     "java-binary",
+     "java-jdb-binary"
+    ],
+    "cpp": {
+     "vcpkg-allow-git-clone": false
+    },
+    "dotnet": {
+     "dep-packages-must-claim-dll": true,
+     "dep-packages-must-have-dll": false,
+     "exclude-project-references": true,
+     "propagate-dll-claims-to-parents": true,
+     "relax-dll-claims-when-bundling-detected": true
+    },
+    "golang": {
+     "capture-symbols": "none",
+     "local-mod-cache-dir": "",
+     "local-vendor-dir": "",
+     "main-module-version": {
+      "from-build-settings": true,
+      "from-contents": false,
+      "from-ld-flags": true
+     },
+     "proxies": [
+      "https://proxy.golang.org",
+      "direct"
+     ],
+     "search-local-mod-cache-licenses": false,
+     "search-local-vendor-licenses": false,
+     "search-remote-licenses": false,
+     "use-packages-lib": false
+    },
+    "java-archive": {
+     "include-indexed-archives": true,
+     "include-unindexed-archives": false,
+     "maven-base-url": "https://repo1.maven.org/maven2",
+     "maven-localrepository-dir": "/nonexistent/karst-home/.m2/repository",
+     "max-parent-recursive-depth": 0,
+     "resolve-transitive-dependencies": false,
+     "use-maven-localrepository": false,
+     "use-network": false
+    },
+    "javascript": {
+     "include-dev-dependencies": true,
+     "npm-base-url": "https://registry.npmjs.org",
+     "search-remote-licenses": false
+    },
+    "linux-kernel": {
+     "catalog-modules": true
+    },
+    "nix": {
+     "capture-owned-files": false
+    },
+    "python": {
+     "guess-unpinned-requirements": false,
+     "pypi-base-url": "https://pypi.org/pypi",
+     "search-remote-licenses": false
+    }
+   },
+   "relationships": {
+    "exclude-binary-packages-with-file-ownership-overlap": false,
+    "package-file-ownership": true,
+    "package-file-ownership-overlap": true
+   },
+   "search": {
+    "scope": "squashed"
+   }
+  }
+ },
+ "schema": {
+  "version": "16.1.11",
+  "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.11.json"
+ }
+}

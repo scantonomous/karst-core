@@ -1,0 +1,31 @@
+[package]
+name = "karst-sandbox"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# The workspace lints, except `unsafe_code`: this crate is the documented exception. `unsafe` is
+# denied here too, and allowed only in `src/sys.rs` (the system calls around `fork`/`exec`) and in
+# the containment test's probe, which makes forbidden calls on purpose. Keep the clippy lints in
+# step with the workspace's.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+[dependencies]
+landlock.workspace = true
+libc.workspace = true
+seccompiler.workspace = true
+
+# The containment test. A custom harness: the test binary re-executes itself as the contained
+# probe, which libtest's argument parser and threads would get in the way of.
+[[test]]
+name = "containment"
+path = "tests/containment.rs"
+harness = false

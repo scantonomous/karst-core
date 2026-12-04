@@ -1,0 +1,20 @@
+[package]
+name = "karst-base"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# JSON Schema for the types whose serde form is hand-written (`Timestamp`, `Ecosystem`).
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# Git blob IDs (`artifact::BlobId`).
+sha1.workspace = true
+# `Sha256Digest::of`.
+sha2.workspace = true

@@ -1,0 +1,10 @@
+# Binary fixtures, each allowed by its exact SHA-256 (as committed): scripts/check_fixtures.py
+# refuses any other non-text fixture, and this one if its bytes change. Each holds no AWS data;
+# its directory's README gives its source and licence. Format: <sha256>  <repo-relative path>
+# Real RPM databases and an RPM header blob for karst-artifacts' rpmdb readers: go-rpmdb v0.2.2
+# (MIT) test data, and Amazon Linux 2023's database from its public image.
+bb1e43c0947361c1bda3819e3cac3ca667db3ac331ab784a9b795377c2b550f9  crates/karst-artifacts/tests/fixtures/rpmdb/al2023.rpmdb.sqlite.gz
+8aac9a870ad0ab59cd4d651e5d9e662ed3bb819556d94fefd8001c4a87579aaa  crates/karst-artifacts/tests/fixtures/rpmdb/cbl-mariner-2.0.rpmdb.sqlite.gz
+046e659f46b0854f413951b9598fb14adc6c384d7c24bf00926b60271dc5b15d  crates/karst-artifacts/tests/fixtures/rpmdb/fedora35.rpmdb.sqlite.gz
+6e8ed14c601a69d395d07240f528c3d7a84ebc7fe87d88e2847db2dc13299af1  crates/karst-artifacts/tests/fixtures/rpmdb/rockylinux-9.rpmdb.sqlite.gz
+d09fc06a4b9c937dca7bd65008d5d30a9a7fd2c9748dd58976d78a53dc6a9277  crates/karst-artifacts/tests/fixtures/rpmdb/blob.bin

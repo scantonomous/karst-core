@@ -1,0 +1,4 @@
+# karst-sandbox never calls landlock's Erratum::current; the ban keeps it that way.
+disallowed-methods = [
+    { path = "landlock::Erratum::current", reason = "not used by karst-sandbox; see the landlock audit in supply-chain/audits.toml" },
+]

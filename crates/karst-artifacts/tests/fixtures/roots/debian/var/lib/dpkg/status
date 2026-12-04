@@ -1,0 +1,35 @@
+Package: base-files
+Essential: yes
+Status: install ok installed
+Priority: required
+Section: admin
+Installed-Size: 340
+Maintainer: Synthetic Maintainer <maintainer@example.invalid>
+Architecture: arm64
+Multi-Arch: foreign
+Version: 12.4+deb12u5
+Description: Debian base system miscellaneous files (synthetic fixture)
+
+Package: hello
+Status: install ok installed
+Priority: optional
+Section: devel
+Installed-Size: 120
+Maintainer: Synthetic Maintainer <maintainer@example.invalid>
+Architecture: arm64
+Version: 2.10-3
+Depends: libc6 (>= 2.34)
+Description: example package based on GNU hello (synthetic fixture)
+
+Package: libkarst1
+Status: install ok installed
+Priority: optional
+Section: libs
+Installed-Size: 64
+Maintainer: Synthetic Maintainer <maintainer@example.invalid>
+Architecture: arm64
+Multi-Arch: same
+Source: karst-src (2.3-1)
+Version: 2.3-1+b2
+Description: synthetic library with a different source package
+

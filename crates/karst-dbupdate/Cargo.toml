@@ -1,0 +1,39 @@
+[package]
+name = "karst-dbupdate"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+karst-base = { path = "../karst-base" }
+# The vulnerability tables the update writes, and the database directory it publishes to.
+karst-vulndb = { path = "../karst-vulndb" }
+# Which OSV archives to fetch, their records parsed, and Amazon Linux's advisories.
+karst-osv = { path = "../karst-osv" }
+# Reading a downloaded archive's entries within caps (`read_entries`).
+karst-artifacts = { path = "../karst-artifacts" }
+# The egress-checked fetcher and the hardened connector.
+karst-fetch = { path = "../karst-fetch" }
+aws-smithy-runtime-api.workspace = true
+# Amazon Linux 2023's repomd.xml signature: RSA PKCS#1 v1.5 with SHA-256 (`signature`).
+ring.workspace = true
+# Amazon Linux's `updateinfo.xml.gz`: the workspace's pure-Rust gzip, already vetted for
+# karst-artifacts.
+flate2.workspace = true
+# `rt` for the blocking file writer.
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }
+aws-smithy-types.workspace = true
+http.workspace = true
+serde_json.workspace = true
+
+[[test]]
+name = "dbupdate"
+path = "tests/dbupdate/main.rs"

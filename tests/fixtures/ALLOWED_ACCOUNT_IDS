@@ -1,0 +1,2 @@
+# Synthetic AWS account IDs that fixtures may contain besides 123456789012 (one per line).
+# Never add a real account ID; scripts/check_fixtures.py enforces this list.

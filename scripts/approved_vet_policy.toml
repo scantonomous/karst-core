@@ -1,0 +1,10 @@
+# cargo-vet policy values below safe-to-deploy that scripts/check_vet_exemptions.py accepts.
+# Each entry needs a maintainer's decision and a reason; an entry here does not add the policy itself.
+
+[[approved]]
+policy = "rustls-native-certs:0.8.5"
+field = "dependency-criteria"
+dependency = "security-framework"
+criteria = "reviewed-for-native-certs"
+decided = "2026-11-10"
+reason = "macOS-only trust-store reader; only the APIs rustls-native-certs calls were judged sound. See supply-chain/README.md."

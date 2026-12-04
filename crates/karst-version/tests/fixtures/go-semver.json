@@ -1,0 +1,114 @@
+{
+ "source": {
+  "project": "golang.org/x/mod/semver",
+  "repository": "https://go.googlesource.com/mod (mirror https://github.com/golang/mod)",
+  "files": [
+   "semver/semver_test.go (var tests, TestCompare)"
+  ],
+  "version": "commit 2b553c8b61bf9bfb6f7e92f5cca8ccdf153835cc",
+  "license": "BSD-3-Clause"
+ },
+ "schemes": [
+  "go"
+ ],
+ "notes": [
+  "Rows with the same canonical form are one group: Compare returns 0 between them.",
+  "semver.Compare orders an invalid version below every valid one; Karst reports it as a parse error instead (cannot compare)."
+ ],
+ "ordered": [
+  [
+   "v1.0.0-alpha"
+  ],
+  [
+   "v1.0.0-alpha.1"
+  ],
+  [
+   "v1.0.0-alpha.beta"
+  ],
+  [
+   "v1.0.0-beta"
+  ],
+  [
+   "v1.0.0-beta.2"
+  ],
+  [
+   "v1.0.0-beta.11"
+  ],
+  [
+   "v1.0.0-rc.1"
+  ],
+  [
+   "v1",
+   "v1.0",
+   "v1.0.0"
+  ],
+  [
+   "v1.2",
+   "v1.2.0"
+  ],
+  [
+   "v1.2.3-456"
+  ],
+  [
+   "v1.2.3-456.789"
+  ],
+  [
+   "v1.2.3-456-789"
+  ],
+  [
+   "v1.2.3-456a"
+  ],
+  [
+   "v1.2.3-pre",
+   "v1.2.3-pre+meta"
+  ],
+  [
+   "v1.2.3-pre.1"
+  ],
+  [
+   "v1.2.3-zzz"
+  ],
+  [
+   "v1.2.3",
+   "v1.2.3+meta",
+   "v1.2.3+meta-pre",
+   "v1.2.3+meta-pre.sha.256a"
+  ]
+ ],
+ "valid": [
+  "v1.0.0-alpha",
+  "v1.0.0-alpha.1",
+  "v1.0.0-alpha.beta",
+  "v1.0.0-beta",
+  "v1.0.0-beta.2",
+  "v1.0.0-beta.11",
+  "v1.0.0-rc.1",
+  "v1",
+  "v1.0",
+  "v1.0.0",
+  "v1.2",
+  "v1.2.0",
+  "v1.2.3-456",
+  "v1.2.3-456.789",
+  "v1.2.3-456-789",
+  "v1.2.3-456a",
+  "v1.2.3-pre",
+  "v1.2.3-pre+meta",
+  "v1.2.3-pre.1",
+  "v1.2.3-zzz",
+  "v1.2.3",
+  "v1.2.3+meta",
+  "v1.2.3+meta-pre",
+  "v1.2.3+meta-pre.sha.256a"
+ ],
+ "invalid": [
+  "bad",
+  "v1-alpha.beta.gamma",
+  "v1-pre",
+  "v1+meta",
+  "v1-pre+meta",
+  "v1.2-pre",
+  "v1.2+meta",
+  "v1.2-pre+meta"
+ ]
+}

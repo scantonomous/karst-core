@@ -1,0 +1,73 @@
+# karst-core
+
+Rust crates for scanning software artifacts safely: fetching them under an egress allowlist,
+unpacking hostile archives and container images, cataloging their packages, and matching those
+packages against vulnerability advisories.
+
+karst-core is a Scantonomous project made available for community use. Scantonomous builds its
+Karst scanner on these crates, and other projects can build on them too. It is licensed under the
+GNU Affero General Public License, version 3 only (see [LICENSE](LICENSE)).
+
+## Crates
+
+| Crate | What it does | Network |
+|---|---|---|
+| `karst-base` | Shared types: timestamps, package identities, artifact contents and their limits, digests, and the binary file framing the other crates read and write. | none |
+| `karst-version` | Version comparison for each package ecosystem: SemVer (npm, crates.io, Go), PEP 440, Debian, RPM, Maven, Alpine apk, RubyGems, NuGet and Composer. | none |
+| `karst-osv` | OSV advisories and Amazon Linux advisories, reduced to what matching needs, and the mapping from packages to OSV ecosystems. | none |
+| `karst-vulndb` | The local vulnerability database: one table per ecosystem, replaced atomically. | none |
+| `karst-registry` | An OCI and Docker registry client: references, manifests, the platform choice, size limits and token authentication. It sends nothing itself; the caller supplies the transport. | none |
+| `karst-sandbox` | Runs a child process under Landlock, seccomp and resource limits, with no network. | none |
+| `karst-artifacts` | A blob cache, safe extraction of tar layers and zips into a file map, and package cataloging of the extracted tree with a contained Syft build. | none |
+| `karst-fetch` | An HTTP client that only reaches allowlisted or explicitly granted hosts: rustls, no proxy, timeouts, size caps, and no redirects followed. | yes |
+| `karst-dbupdate` | Downloads OSV and Amazon Linux advisories, checks Amazon's repository signature, and builds the vulnerability database. | yes |
+
+The crates marked "none" have no network code, and `scripts/check_deps.py` holds their whole
+dependency graph to an allowlist (`scripts/offline_crates.txt`), so none can gain network access
+through a dependency.
+
+## Package cataloging
+
+`karst-artifacts` catalogs packages by running a patched, minimal build of
+[Syft](https://github.com/anchore/syft) as a contained child process. It verifies the binary's
+SHA-256 against `crates/karst-artifacts/karst-syft.sha256` before each run. The patched build is
+not yet published here, so cataloging needs a binary built elsewhere. Everything else works
+without it, and the tests that need it are marked `#[ignore]`.
+
+## Using the crates
+
+The crates are not on crates.io. Depend on them from git, pinned to a tag:
+
+```toml
+[dependencies]
+karst-version = { git = "https://github.com/scantonomous/karst-core", tag = "v0.1.0" }
+```
+
+The crates are built and tested on Linux. `karst-sandbox` supports Linux on aarch64 and x86_64
+only, and `karst-vulndb` and `karst-dbupdate` use Unix file permissions.
+
+## Building
+
+The toolchain is pinned in `rust-toolchain.toml`. Before committing, run the gate, which is the
+same script CI runs:
+
+```sh
+scripts/setup.sh   # once: enables the pre-commit hook and checks the tools
+scripts/gate.sh
+```
+
+The gate runs, in order:
+
+1. `cargo vet` with no exemptions, before anything compiles. Every third-party crate has an
+   audit in `supply-chain/` or one imported from a published audit set;
+2. the licence check, the offline-crate allowlist, the boundary check (`scripts/check_core.py`:
+   no crate depends on the AWS SDK's service, configuration, credential or signing crates), and
+   the fixture check (`scripts/check_fixtures.py`: committed test data is synthetic);
+3. `cargo fmt --check`;
+4. `cargo clippy` with warnings denied, and `cargo test`.
+
+Dependencies are added only after their source has been reviewed (`supply-chain/README.md`).
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).

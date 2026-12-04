@@ -1,0 +1,35 @@
+C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+P:musl
+V:1.2.4_git20230717-r4
+A:aarch64
+S:383152
+I:655360
+T:the musl c library (libc) implementation (synthetic fixture)
+U:https://musl.libc.org/
+L:MIT
+o:musl
+m:Synthetic Maintainer <maintainer@example.invalid>
+t:1700000000
+c:0000000000000000000000000000000000000000
+F:lib
+R:ld-musl-aarch64.so.1
+Z:Q1BBBBBBBBBBBBBBBBBBBBBBBBBBBB=
+
+C:Q1CCCCCCCCCCCCCCCCCCCCCCCCCCCC=
+P:busybox-binsh
+V:1.36.1-r15
+A:aarch64
+S:1500
+I:1
+T:busybox ash /bin/sh (synthetic fixture)
+U:https://busybox.net/
+L:GPL-2.0-only
+o:busybox
+m:Synthetic Maintainer <maintainer@example.invalid>
+t:1700000000
+c:0000000000000000000000000000000000000000
+D:busybox=1.36.1-r15
+F:usr/bin
+R:karst-tool
+Z:Q1DDDDDDDDDDDDDDDDDDDDDDDDDDDD=
+

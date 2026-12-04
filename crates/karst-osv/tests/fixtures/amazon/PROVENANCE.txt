@@ -1,0 +1,26 @@
+Trimmed Amazon Linux updateinfo.xml, for the Amazon Linux advisory tests (karst-osv,
+karst-dbupdate).
+
+Source: Amazon Linux's public yum repository metadata on https://cdn.amazonlinux.com, fetched
+2026-11-17:
+  al2-core-updateinfo.xml             2/core (x86_64) repodata/updateinfo.xml.gz
+  al2-kernel-5.10-updateinfo.xml      2/extras/kernel-5.10 (x86_64) repodata/updateinfo.xml.gz
+  al2023-core-updateinfo.xml          al2023/core (x86_64) repodata/updateinfo.xml.gz
+
+Kept, unchanged: a few <update> elements' attributes, IDs, titles, dates, severities, CVE
+references, and the openssl, openssl-libs, kernel and kernel-headers packages for x86_64 and
+aarch64 with their file names. These are factual identifiers (advisory and CVE IDs, package
+names, versions, dates).
+
+Removed: every other update and package, and each <description>'s text, replaced with a one-line
+note: Amazon's prose is not reproduced. No licence is stated for the metadata; only the factual
+fields above are kept, as test vectors.
+
+Signature fixtures, unchanged (a signed file can't be trimmed):
+  al2023-core-repomd.xml       al2023/core (x86_64) repodata/repomd.xml, fetched 2026-11-17
+                               sha256 3ccefce905ea4b962586deba18db5c8bde642a6d37b60c69643dbb9253f71858
+  al2023-core-repomd.xml.asc   its detached signature, repodata/repomd.xml.asc
+                               sha256 c651c7c280b6948a80f2d020419ef209bd580c1b335e7ca9d0e7ac573dc4a102
+Both are repository metadata (checksums, sizes, timestamps of the repository's files) and
+Amazon's signature over it; gpg verified it with the AL2023 key on 2026-11-17 ("Good signature
+from Amazon Linux <amazon-linux@amazon.com>").
