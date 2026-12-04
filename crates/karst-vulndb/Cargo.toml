@@ -1,0 +1,22 @@
+[package]
+name = "karst-vulndb"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Timestamps, the package limits, the binary-file framing and the private-file helpers.
+karst-base = { path = "../karst-base" }
+serde.workspace = true
+serde_json.workspace = true
+# Each table's and archive's SHA-256.
+sha2.workspace = true
+
+[[test]]
+name = "vulndb"
+path = "tests/vulndb/main.rs"

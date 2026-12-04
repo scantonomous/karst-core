@@ -1,0 +1,37 @@
+[package]
+name = "karst-artifacts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# File maps and package catalogs are the artifact contract's types:
+# `FileEntry`, `BlobId`, `FilesStatus`, `Ecosystem`, `Evidence`, `Origin`.
+karst-base = { path = "../karst-base" }
+# Running Karst's Syft build contained (`catalog::runner`).
+karst-sandbox = { path = "../karst-sandbox" }
+flate2.workspace = true
+# O_NOFOLLOW and O_NONBLOCK for the tree detector's opens (`catalog::detect`).
+libc.workspace = true
+# The syft-json reader (`catalog::syftjson`).
+serde.workspace = true
+serde_json.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+
+# The runner against a fake Syft: the test binary is its own child, as in karst-sandbox's
+# containment test, which libtest's argument parser and threads would get in the way of.
+[[test]]
+name = "syft_runner"
+path = "tests/syft_runner.rs"
+harness = false
+
+# Real karst-syft on the fixture trees: `#[ignore]`, run with `KARST_TEST_SYFT` set.
+[[test]]
+name = "catalog_real"
+path = "tests/catalog_real.rs"

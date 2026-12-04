@@ -1,0 +1,10 @@
+../../bin/kfcli,sha256=NFqfgnMll5Dhu6ZlZw1Cwj7nzVJqZt0dfYz-qaOhwl4,113
+../../bin/__pycache__/kfcli.cpython-313.pyc,,
+../../share/man/man1/kfcli.1,sha256=9iohWnq0u2pqgUp4WJ4facCNE_L3EnKyZdOuxYixKho,48
+kfcli-1.0.0.dist-info/INSTALLER,sha256=zuuue4knoyJ-UwPPXg8fezS7VCrXJQrAP7zeNuwvFQg,4
+kfcli-1.0.0.dist-info/METADATA,sha256=G0PileubYmYrP13zS-R5irFzca7qRMd2LCnnLPcJ6Kg,105
+kfcli-1.0.0.dist-info/RECORD,,
+kfcli-1.0.0.dist-info/WHEEL,sha256=efaMt1uY4NBZ2K2HynAoG3FRn4bvD9akXXD_Mr29aOc,84
+kfcli-1.0.0.dist-info/top_level.txt,sha256=Yc_Tm-G6_M4qmEcrbfv9hL0EUxQbzwNleSrlhyYWXn8,6
+kfcli/__init__.py,sha256=xm_jdBiWif_8wusgxNuqjtU5GMkise8kBiJjXh-8X10,44
+kfcli/cli.py,sha256=KRl85Lg55IJhjEsqGocachUNGOMYld_7drQFgjsL20w,56

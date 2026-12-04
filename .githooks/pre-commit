@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Runs the full gate on exactly what is being committed: a snapshot of the staged index, not the
+# working tree (which may hold unstaged changes that differ). Never bypass it with --no-verify.
+set -euo pipefail
+repo="$(git rev-parse --show-toplevel)"
+snapshot="$(mktemp -d "${TMPDIR:-/tmp}/karst-precommit.XXXXXX")"
+trap 'rm -rf "$snapshot"' EXIT
+git -C "$repo" checkout-index --all --prefix="$snapshot/"
+# A target directory of its own, kept between commits so dependencies build once; set
+# CARGO_TARGET_DIR to keep it off a tmpfs /tmp. Not the working tree's: cargo records workspace
+# sources relative to the package, so a later `cargo test` in the working tree would reuse these
+# binaries as fresh, with the deleted snapshot's paths compiled in (env!("CARGO_MANIFEST_DIR")).
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$repo/target}/pre-commit"
+"$snapshot/scripts/gate.sh"

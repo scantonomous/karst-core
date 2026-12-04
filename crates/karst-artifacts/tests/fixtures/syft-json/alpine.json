@@ -1,0 +1,496 @@
+{
+ "artifacts": [
+  {
+   "id": "5408d5daf9993660",
+   "name": "busybox-binsh",
+   "version": "1.36.1-r15",
+   "type": "apk",
+   "foundBy": "apk-db-cataloger",
+   "locations": [
+    {
+     "path": "/lib/apk/db/installed",
+     "accessPath": "/lib/apk/db/installed",
+     "annotations": {
+      "evidence": "primary"
+     }
+    }
+   ],
+   "licenses": [
+    {
+     "value": "GPL-2.0-only",
+     "spdxExpression": "GPL-2.0-only",
+     "type": "declared",
+     "urls": [],
+     "locations": [
+      {
+       "path": "/lib/apk/db/installed",
+       "accessPath": "/lib/apk/db/installed",
+       "annotations": {
+        "evidence": "primary"
+       }
+      }
+     ]
+    }
+   ],
+   "language": "",
+   "cpes": [
+    {
+     "cpe": "cpe:2.3:a:busybox-binsh:busybox-binsh:1.36.1-r15:*:*:*:*:*:*:*",
+     "source": "syft-generated"
+    },
+    {
+     "cpe": "cpe:2.3:a:busybox-binsh:busybox_binsh:1.36.1-r15:*:*:*:*:*:*:*",
+     "source": "syft-generated"
+    },
+    {
+     "cpe": "cpe:2.3:a:busybox_binsh:busybox-binsh:1.36.1-r15:*:*:*:*:*:*:*",
+     "source": "syft-generated"
+    },
+    {
+     "cpe": "cpe:2.3:a:busybox_binsh:busybox_binsh:1.36.1-r15:*:*:*:*:*:*:*",
+     "source": "syft-generated"
+    },
+    {
+     "cpe": "cpe:2.3:a:busybox:busybox-binsh:1.36.1-r15:*:*:*:*:*:*:*",
+     "source": "syft-generated"
+    },
+    {
+     "cpe": "cpe:2.3:a:busybox:busybox_binsh:1.36.1-r15:*:*:*:*:*:*:*",
+     "source": "syft-generated"
+    }
+   ],
+   "purl": "pkg:apk/alpine/busybox-binsh@1.36.1-r15?arch=aarch64&distro=alpine-3.19.1&upstream=busybox",
+   "metadataType": "apk-db-entry",
+   "metadata": {
+    "package": "busybox-binsh",
+    "originPackage": "busybox",
+    "maintainer": "Synthetic Maintainer <maintainer@example.invalid>",
+    "version": "1.36.1-r15",
+    "architecture": "aarch64",
+    "url": "https://busybox.net/",
+    "description": "busybox ash /bin/sh (synthetic fixture)",
+    "size": 1500,
+    "installedSize": 1,
+    "pullDependencies": [
+     "busybox=1.36.1-r15"
+    ],
+    "provides": [],
+    "pullChecksum": "Q1CCCCCCCCCCCCCCCCCCCCCCCCCCCC=",
+    "gitCommitOfApkPort": "0000000000000000000000000000000000000000",
+    "files": [
+     {
+      "path": "/usr/bin"
+     },
+     {
+      "path": "/usr/bin/karst-tool",
+      "digest": {
+       "algorithm": "'Q1'+base64(sha1)",
+       "value": "Q1DDDDDDDDDDDDDDDDDDDDDDDDDDDD="
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "a6386b0beb79c669",
+   "name": "musl",
+   "version": "1.2.4_git20230717-r4",
+   "type": "apk",
+   "foundBy": "apk-db-cataloger",
+   "locations": [
+    {
+     "path": "/lib/apk/db/installed",
+     "accessPath": "/lib/apk/db/installed",
+     "annotations": {
+      "evidence": "primary"
+     }
+    }
+   ],
+   "licenses": [
+    {
+     "value": "MIT",
+     "spdxExpression": "MIT",
+     "type": "declared",
+     "urls": [],
+     "locations": [
+      {
+       "path": "/lib/apk/db/installed",
+       "accessPath": "/lib/apk/db/installed",
+       "annotations": {
+        "evidence": "primary"
+       }
+      }
+     ]
+    }
+   ],
+   "language": "",
+   "cpes": [
+    {
+     "cpe": "cpe:2.3:a:musl-libc:musl:1.2.4_git20230717-r4:*:*:*:*:*:*:*",
+     "source": "syft-generated"
+    },
+    {
+     "cpe": "cpe:2.3:a:musl_libc:musl:1.2.4_git20230717-r4:*:*:*:*:*:*:*",
+     "source": "syft-generated"
+    },
+    {
+     "cpe": "cpe:2.3:a:musl:musl:1.2.4_git20230717-r4:*:*:*:*:*:*:*",
+     "source": "syft-generated"
+    }
+   ],
+   "purl": "pkg:apk/alpine/musl@1.2.4_git20230717-r4?arch=aarch64&distro=alpine-3.19.1",
+   "metadataType": "apk-db-entry",
+   "metadata": {
+    "package": "musl",
+    "originPackage": "musl",
+    "maintainer": "Synthetic Maintainer <maintainer@example.invalid>",
+    "version": "1.2.4_git20230717-r4",
+    "architecture": "aarch64",
+    "url": "https://musl.libc.org/",
+    "description": "the musl c library (libc) implementation (synthetic fixture)",
+    "size": 383152,
+    "installedSize": 655360,
+    "pullDependencies": [],
+    "provides": [],
+    "pullChecksum": "Q1AAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    "gitCommitOfApkPort": "0000000000000000000000000000000000000000",
+    "files": [
+     {
+      "path": "/lib"
+     },
+     {
+      "path": "/lib/ld-musl-aarch64.so.1",
+      "digest": {
+       "algorithm": "'Q1'+base64(sha1)",
+       "value": "Q1BBBBBBBBBBBBBBBBBBBBBBBBBBBB="
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "artifactRelationships": [
+  {
+   "parent": "4d988522c90ecd3ac85331ab0ee0f8b5418c4564ffe86175884d104b81be8a23",
+   "child": "5408d5daf9993660",
+   "type": "contains"
+  },
+  {
+   "parent": "4d988522c90ecd3ac85331ab0ee0f8b5418c4564ffe86175884d104b81be8a23",
+   "child": "a6386b0beb79c669",
+   "type": "contains"
+  },
+  {
+   "parent": "5408d5daf9993660",
+   "child": "9f5aca292136191a",
+   "type": "evident-by",
+   "metadata": {
+    "kind": "primary"
+   }
+  },
+  {
+   "parent": "5408d5daf9993660",
+   "child": "db1328b66d926dfa",
+   "type": "contains"
+  },
+  {
+   "parent": "a6386b0beb79c669",
+   "child": "9f5aca292136191a",
+   "type": "evident-by",
+   "metadata": {
+    "kind": "primary"
+   }
+  },
+  {
+   "parent": "a6386b0beb79c669",
+   "child": "a253b37c0a3533ad",
+   "type": "contains"
+  }
+ ],
+ "files": [
+  {
+   "id": "9f5aca292136191a",
+   "location": {
+    "path": "/lib/apk/db/installed"
+   },
+   "metadata": {
+    "mode": 664,
+    "type": "RegularFile",
+    "userID": 1000,
+    "groupID": 1000,
+    "mimeType": "text/plain",
+    "size": 726
+   }
+  },
+  {
+   "id": "a253b37c0a3533ad",
+   "location": {
+    "path": "/lib/ld-musl-aarch64.so.1"
+   },
+   "metadata": {
+    "mode": 664,
+    "type": "RegularFile",
+    "userID": 1000,
+    "groupID": 1000,
+    "mimeType": "text/plain",
+    "size": 18
+   }
+  },
+  {
+   "id": "db1328b66d926dfa",
+   "location": {
+    "path": "/usr/bin/karst-tool"
+   },
+   "metadata": {
+    "mode": 664,
+    "type": "RegularFile",
+    "userID": 1000,
+    "groupID": 1000,
+    "mimeType": "text/x-shellscript",
+    "size": 20
+   }
+  }
+ ],
+ "source": {
+  "id": "0000000000000000000000000000000000000000000000000000000000000000",
+  "name": "/fixture/alpine",
+  "version": "",
+  "type": "directory",
+  "metadata": {
+   "path": "/fixture/alpine"
+  }
+ },
+ "distro": {
+  "prettyName": "Alpine Linux v3.19",
+  "name": "Alpine Linux",
+  "id": "alpine",
+  "versionID": "3.19.1",
+  "homeURL": "https://alpinelinux.org/"
+ },
+ "descriptor": {
+  "name": "syft",
+  "version": "v1.55.0",
+  "configuration": {
+   "catalogers": {
+    "requested": {
+     "default": [
+      "image",
+      "installed",
+      "file"
+     ],
+     "removal": [
+      "deb-archive-cataloger",
+      "rpm-archive-cataloger"
+     ]
+    },
+    "used": [
+     "alpm-db-cataloger",
+     "apk-db-cataloger",
+     "binary-classifier-cataloger",
+     "cargo-auditable-binary-cataloger",
+     "conan-info-cataloger",
+     "conda-meta-cataloger",
+     "dotnet-deps-binary-cataloger",
+     "dotnet-packages-lock-cataloger",
+     "dpkg-db-cataloger",
+     "elf-binary-package-cataloger",
+     "file-content-cataloger",
+     "file-digest-cataloger",
+     "file-executable-cataloger",
+     "file-metadata-cataloger",
+     "go-module-binary-cataloger",
+     "graalvm-native-image-cataloger",
+     "homebrew-cataloger",
+     "java-archive-cataloger",
+     "java-jvm-cataloger",
+     "javascript-package-cataloger",
+     "linux-kernel-cataloger",
+     "lua-rock-cataloger",
+     "nix-cataloger",
+     "pe-binary-package-cataloger",
+     "perl-cpan-installed-cataloger",
+     "php-composer-installed-cataloger",
+     "php-interpreter-cataloger",
+     "php-pear-serialized-cataloger",
+     "portage-cataloger",
+     "python-installed-package-cataloger",
+     "r-package-cataloger",
+     "rpm-db-cataloger",
+     "ruby-installed-gemspec-cataloger",
+     "snap-cataloger",
+     "wordpress-plugins-cataloger"
+    ]
+   },
+   "data-generation": {
+    "generate-cpes": true
+   },
+   "files": {
+    "content": {
+     "globs": null,
+     "skip-files-above-size": 0
+    },
+    "hashers": null,
+    "selection": "owned-by-package"
+   },
+   "licenses": {
+    "coverage": 75,
+    "include-content": "none"
+   },
+   "packages": {
+    "binary": [
+     "python-binary",
+     "python-binary-lib",
+     "pypy-binary-lib",
+     "go-binary",
+     "julia-binary",
+     "julia-binary",
+     "helm",
+     "redis-binary",
+     "valkey-binary",
+     "nodejs-binary",
+     "busybox-binary",
+     "util-linux-binary",
+     "haproxy-binary",
+     "perl-binary",
+     "php-composer-binary",
+     "httpd-binary",
+     "memcached-binary",
+     "traefik-binary",
+     "arangodb-binary",
+     "postgresql-binary",
+     "mysql-binary",
+     "mysql-binary",
+     "mysql-binary",
+     "mysqld-mysql-cluster-legacy-binary",
+     "mysqld-binary",
+     "ndbd-binary",
+     "ndbmtd-binary",
+     "ndb_mgmd-binary",
+     "xtrabackup-binary",
+     "mariadb-binary",
+     "rust-standard-library-linux",
+     "rust-standard-library-macos",
+     "ruby-binary",
+     "erlang-binary",
+     "erlang-alpine-binary",
+     "erlang-library",
+     "swipl-binary",
+     "dart-binary",
+     "deno-binary",
+     "bun-binary",
+     "haskell-ghc-binary",
+     "haskell-cabal-binary",
+     "haskell-stack-binary",
+     "consul-binary",
+     "hashicorp-vault-binary",
+     "nginx-binary",
+     "bash-binary",
+     "openssl-binary",
+     "openldap-search-binary",
+     "qt-qtbase-lib",
+     "gcc-binary",
+     "fluent-bit-binary",
+     "wordpress-cli-binary",
+     "curl-binary",
+     "lighttpd-binary",
+     "proftpd-binary",
+     "zstd-binary",
+     "xz-binary",
+     "gzip-binary",
+     "sqlcipher-binary",
+     "jq-binary",
+     "chrome-binary",
+     "firefox-binary",
+     "ffmpeg-binary",
+     "ffmpeg-library",
+     "ffmpeg-library",
+     "elixir-binary",
+     "elixir-library",
+     "istio-binary",
+     "istio-binary",
+     "grafana-binary",
+     "grafana-binary",
+     "envoy-binary",
+     "mongodb-binary",
+     "ingress-nginx-binary",
+     "filebeat-binary",
+     "metricbeat-binary",
+     "heartbeat-binary",
+     "packetbeat-binary",
+     "auditbeat-binary",
+     "elastic-agent-binary",
+     "krb5-library",
+     "heimdal-krb5-library",
+     "java-binary",
+     "java-jdb-binary"
+    ],
+    "cpp": {
+     "vcpkg-allow-git-clone": false
+    },
+    "dotnet": {
+     "dep-packages-must-claim-dll": true,
+     "dep-packages-must-have-dll": false,
+     "exclude-project-references": true,
+     "propagate-dll-claims-to-parents": true,
+     "relax-dll-claims-when-bundling-detected": true
+    },
+    "golang": {
+     "capture-symbols": "none",
+     "local-mod-cache-dir": "",
+     "local-vendor-dir": "",
+     "main-module-version": {
+      "from-build-settings": true,
+      "from-contents": false,
+      "from-ld-flags": true
+     },
+     "proxies": [
+      "https://proxy.golang.org",
+      "direct"
+     ],
+     "search-local-mod-cache-licenses": false,
+     "search-local-vendor-licenses": false,
+     "search-remote-licenses": false,
+     "use-packages-lib": false
+    },
+    "java-archive": {
+     "include-indexed-archives": true,
+     "include-unindexed-archives": false,
+     "maven-base-url": "https://repo1.maven.org/maven2",
+     "maven-localrepository-dir": "/nonexistent/karst-home/.m2/repository",
+     "max-parent-recursive-depth": 0,
+     "resolve-transitive-dependencies": false,
+     "use-maven-localrepository": false,
+     "use-network": false
+    },
+    "javascript": {
+     "include-dev-dependencies": true,
+     "npm-base-url": "https://registry.npmjs.org",
+     "search-remote-licenses": false
+    },
+    "linux-kernel": {
+     "catalog-modules": true
+    },
+    "nix": {
+     "capture-owned-files": false
+    },
+    "python": {
+     "guess-unpinned-requirements": false,
+     "pypi-base-url": "https://pypi.org/pypi",
+     "search-remote-licenses": false
+    }
+   },
+   "relationships": {
+    "exclude-binary-packages-with-file-ownership-overlap": false,
+    "package-file-ownership": true,
+    "package-file-ownership-overlap": true
+   },
+   "search": {
+    "scope": "squashed"
+   }
+  }
+ },
+ "schema": {
+  "version": "16.1.11",
+  "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.11.json"
+ }
+}

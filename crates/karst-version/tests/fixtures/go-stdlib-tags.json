@@ -1,0 +1,44 @@
+{
+ "source": {
+  "project": "golang.org/x/vuln, internal/semver (GoTagToSemver)",
+  "repository": "https://go.googlesource.com/vuln (mirror https://github.com/golang/vuln)",
+  "files": [
+   "internal/semver/semver_test.go (TestGoTagToSemver)",
+   "internal/semver/semver.go (GoTagToSemver's go1 and go1.0 special cases)"
+  ],
+  "version": "commit e672cbe8fbc8c76e28fcb6db0efd9ce354e0dac5",
+  "license": "BSD-3-Clause"
+ },
+ "schemes": [
+  "go"
+ ],
+ "notes": [
+  "Syft reports the Go standard library as a Go tag (go1.22.1). Karst maps tags to semver as GoTagToSemver does, then compares as golang.org/x/mod/semver.",
+  "Each [tag, '=', semver] row is TestGoTagToSemver's input and expected output."
+ ],
+ "compare": [
+  [
+   "go1.19",
+   "=",
+   "v1.19.0"
+  ],
+  [
+   "go1.20-pre4",
+   "=",
+   "v1.20.0-pre.4"
+  ],
+  [
+   "go1",
+   "=",
+   "v1.0.0"
+  ]
+ ],
+ "valid": [
+  "go1.19",
+  "go1.20-pre4",
+  "go1"
+ ],
+ "invalid": [
+  "go1.0"
+ ]
+}

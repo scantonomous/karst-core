@@ -1,0 +1,24 @@
+[package]
+name = "karst-registry"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# The registry client: image references, the image rules and the
+# registry protocol. It sends nothing itself: no HTTP client, TLS, DNS or async runtime, and
+# no AWS dependency (scripts/check_deps.py holds it to that), so a program with no AWS account
+# can take it unchanged.
+[dependencies]
+# The digest type (`Sha256Digest`) and the reduced image configuration's types (`ImageConfig`,
+# `ImageStep`).
+karst-base = { path = "../karst-base" }
+serde_json.workspace = true
+# Reading a credentials file member by member, so a key given twice is seen (`credentials`).
+serde.workspace = true
+# Hashing a layer as it streams (the client); already in the graph through karst-base.
+sha2.workspace = true

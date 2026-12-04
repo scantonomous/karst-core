@@ -1,0 +1,2 @@
+#!/bin/sh
+echo "the application's own kftool"

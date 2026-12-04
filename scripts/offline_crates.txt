@@ -1,0 +1,59 @@
+# Crates the offline crates (scripts/check_deps.py's OFFLINE_CRATES) may reach.
+# Allowlist, not denylist: anything else they pull in fails scripts/check_deps.py. Add a crate only
+# after it is vetted and confirmed to need no network, TLS or cloud SDK code.
+karst-base
+karst-vulndb
+karst-version
+karst-osv
+karst-registry
+karst-sandbox
+
+# Serialization and JSON Schema. Pure data and proc-macro crates; none does I/O.
+serde
+serde_core
+serde_derive
+serde_json
+itoa
+memchr
+zmij
+schemars
+schemars_derive
+serde_derive_internals
+dyn-clone
+ref-cast
+ref-cast-impl
+proc-macro2
+quote
+syn
+unicode-ident
+
+# SHA-256 and SHA-1 (git blob IDs). No I/O.
+sha2
+sha1
+digest
+block-buffer
+crypto-common
+hybrid-array
+typenum
+cpufeatures
+cfg-if
+libc
+cmov
+const-oid
+ctutils
+
+# karst-sandbox: Landlock and seccomp rule builders over the kernel's own system calls, with
+# their error and flag helpers. No network or file I/O of their own.
+landlock
+seccompiler
+enumflags2
+enumflags2_derive
+thiserror
+thiserror-impl
+
+# karst-artifacts: gzip and deflate, pure Rust (flate2's rust_backend), and its checksums.
+flate2
+miniz_oxide
+adler2
+crc32fast
+simd-adler32

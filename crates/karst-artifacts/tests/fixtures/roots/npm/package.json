@@ -1,0 +1,10 @@
+{
+  "name": "karst-fixture-app",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "lodash": "^4.17.21",
+    "left-pad": "^1.3.0",
+    "@scope/util": "^0.2.0"
+  }
+}
