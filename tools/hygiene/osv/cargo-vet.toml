@@ -1,0 +1,65 @@
+# Known advisories that scripts/check_advisories.sh accepts for one lockfile, each with its
+# reason and an expiry date. The script passes each lockfile its own file, so these entries
+# cannot hide an advisory in another lockfile; the workspace's own Cargo.lock has none. An entry
+# stops applying on its effectiveUntil date, and the gate then fails until the dependency is
+# updated or the entry is reviewed again.
+
+# --- tools/cargo-vet/Cargo.lock: the cargo-vet build the gate runs ------------------------------
+# cargo-vet 0.10.3 is a developer and CI tool, built from upstream's lock (tools/cargo-vet/README.md).
+# The gate runs `cargo vet --locked`, which reads only committed files. The fix is a newer
+# cargo-vet release, reviewed as the README describes.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2025-0056"
+effectiveUntil = 2027-03-03
+reason = "adler: unmaintained notice, no defect (miniz_oxide 0.5 via backtrace)."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2022-0078"
+effectiveUntil = 2027-03-03
+reason = "bumpalo: Vec::into_iter use-after-free. Reached only through wasm-bindgen's macros, which build only for wasm targets."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+effectiveUntil = 2027-03-03
+reason = "chrono: unmaintained notice, no defect."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0418"
+effectiveUntil = 2027-03-03
+reason = "libz-sys: build script writes environment variables into the build directory. The tool is built in CI's container and on developer machines with no secrets in the environment (install.sh)."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2025-0119"
+effectiveUntil = 2027-03-03
+reason = "number_prefix: unmaintained notice, no defect (indicatif)."
+
+[[IgnoredVulns]]
+id = "GHSA-c827-hfw6-qwvm"
+effectiveUntil = 2027-03-03
+reason = "rustix 0.37: Dir iterator memory growth. Reached only through is-terminal, which calls isatty and never reads a directory."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0486"
+effectiveUntil = 2027-03-03
+reason = "rustix 1.0: xattr functions with a zero-length buffer. Reached only through tempfile, which calls no xattr function."
+
+[[IgnoredVulns]]
+id = "GHSA-3pv8-6f4r-ffg2"
+effectiveUntil = 2027-03-03
+reason = "tar: PAX header desynchronization. cargo-vet unpacks crates.io tarballs only for `cargo vet diff`/`inspect`; our audit notes compare the published crate byte for byte with its upstream commit, which does not rely on this unpacking."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0386"
+effectiveUntil = 2027-03-03
+reason = "tokio: AsyncFd constructors violate I/O safety. cargo-vet does not use AsyncFd."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0592"
+effectiveUntil = 2027-03-03
+reason = "url 2.5.4 in cargo-vet's lock only (via cargo-util-schemas): Url::origin stack overflow. cargo-vet never calls Url::origin. The workspace's own url is 2.5.9."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0320"
+effectiveUntil = 2027-03-03
+reason = "yaml-rust: unmaintained notice, no defect; reached only through insta, a dev-dependency."

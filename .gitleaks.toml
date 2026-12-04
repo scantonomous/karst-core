@@ -1,0 +1,12 @@
+# gitleaks: its default rules, less the committed test data they match.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Test data: a key generated for the tests, and the fake secrets the redaction tests plant"
+paths = ['''(^|/)tests/fixtures/test-only-rsa-2048\.pem$''']
+regexes = ['''tok_live_51abcdef''']
+
+[[allowlists]]
+description = "Build output and git's own store, when the gate runs in a checkout"
+paths = ['''^target/''', '''^\.git/''']

@@ -1,0 +1,11 @@
+# The Python tools scripts/hygiene.sh runs, for `pip install --require-hashes -r`. Neither has
+# dependencies. Each hash is a reviewed artifact: pinstack's wheel and sdist, and ruff's sdist
+# and the three wheels that were hash-verified (Linux aarch64 and x86_64, macOS arm64). A platform without one of those wheels builds ruff from the sdist.
+pinstack==0.4.1 \
+    --hash=sha256:e4c561a17dbd988a0d68afc6b2a633c5ec0207eb7849cef384978a655650e832 \
+    --hash=sha256:6d2f7c94516fd0a2c978c81509c5c489d5a149cbcdd8c16e439d6c96f054f057
+ruff==0.16.5 \
+    --hash=sha256:7b719b0a1f4d59710d283ab2965f621684a108a9e41da622e3b23f0326cd0025 \
+    --hash=sha256:ef0f69e191a13a3c9816f63163c88790cb12cd157bbbb384e9c44745702ab105 \
+    --hash=sha256:c5ae9a7b9a8875131f40f8fe967cc86abf899779efd663cb7ce3d572d01da7eb \
+    --hash=sha256:1b88500f9ffbcab3dedb0082c9f9492e91ec3d618aac1236a3e0189938f7040b

@@ -33,15 +33,20 @@ jobs:
       CARGO_INCREMENTAL: "0"
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
+      # Go builds osv-scanner for the hygiene step (on a cache miss only); pinned and checked before it runs.
+      GO_TARBALL: go1.27.3.linux-arm64.tar.gz
+      GO_SHA256: "a06e99309dbcbdca1a8ccd2282c3ee146e55930886e26b4f1193269587165f49"
     steps:
       - name: Build tools (Ubuntu signed repositories; git first so the checkout has a .git)
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git gcc libc6-dev python3 zstd
+          apt-get install -y --no-install-recommends ca-certificates curl git gcc libc6-dev python3 python3-venv shellcheck zstd
 
+      # Full history, so the secrets scan below can read every commit of a pull request.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Rust toolchain (verified rustup-init, version from rust-toolchain.toml)
         run: |
@@ -101,6 +106,70 @@ jobs:
         with:
           path: target/debug
           key: ${{ steps.target-cache.outputs.cache-primary-key }}
+
+      # The hygiene step's tools, at the versions tools/hygiene pins (tools/hygiene/README.md):
+      # pinstack and ruff by hash, gitleaks as the reviewed release tarball, and osv-scanner built
+      # from its reviewed commit (cached below; after the caches above, so nothing
+      # here runs before they are saved). shellcheck came from Ubuntu above.
+      - name: Hygiene tools (pinstack, ruff, gitleaks)
+        run: |
+          . tools/hygiene/versions.sh
+          mkdir -p "$RUNNER_TEMP/hygiene/bin"
+          python3 -m venv "$RUNNER_TEMP/hygiene/venv"
+          "$RUNNER_TEMP/hygiene/venv/bin/pip" install --no-deps --only-binary=:all: --require-hashes \
+            -r tools/hygiene/requirements.txt
+          ln -s "$RUNNER_TEMP/hygiene/venv/bin/pinstack" "$RUNNER_TEMP/hygiene/venv/bin/ruff" "$RUNNER_TEMP/hygiene/bin/"
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_arm64.tar.gz"
+          echo "${GITLEAKS_LINUX_ARM64_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/hygiene/bin" gitleaks
+          echo "$RUNNER_TEMP/hygiene/bin" >> "$GITHUB_PATH"
+
+      - name: Restore osv-scanner
+        id: osv-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/bin/osv-scanner
+          key: osv-scanner-${{ runner.arch }}-${{ hashFiles('tools/hygiene/versions.sh', '.github/workflows/ci.yml') }}
+
+      # A trust root like cargo-vet: the reviewed commit, checked out by hash, built with the
+      # verified Go and modules checked against the Go checksum database.
+      - name: osv-scanner (reviewed source build)
+        if: steps.osv-cache.outputs.cache-hit != 'true'
+        run: |
+          . tools/hygiene/versions.sh
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/$GO_TARBALL" "https://dl.google.com/go/$GO_TARBALL"
+          echo "${GO_SHA256}  $RUNNER_TEMP/$GO_TARBALL" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/$GO_TARBALL"
+          git clone --filter=blob:none https://github.com/google/osv-scanner "$RUNNER_TEMP/osv-scanner"
+          git -C "$RUNNER_TEMP/osv-scanner" checkout -q "$OSV_SCANNER_COMMIT"
+          test "$(git -C "$RUNNER_TEMP/osv-scanner" rev-parse HEAD)" = "$OSV_SCANNER_COMMIT"
+          mkdir -p ~/.local/bin
+          CGO_ENABLED=0 GOFLAGS=-mod=readonly GOSUMDB=sum.golang.org GOTOOLCHAIN=local \
+            "$RUNNER_TEMP/go/bin/go" -C "$RUNNER_TEMP/osv-scanner" build -trimpath \
+            -o ~/.local/bin/osv-scanner ./cmd/osv-scanner
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.osv-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.local/bin/osv-scanner
+          key: ${{ steps.osv-cache.outputs.cache-primary-key }}
+
+      - name: osv-scanner on PATH
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      # The gate's own scan reads the files of the commit under test; this one reads each commit of
+      # the pull request, so a secret added and then deleted within it is still found. -m includes
+      # merge commits' diffs, where a secret can be added while resolving a merge.
+      - name: Secrets in the pull request's commits (gitleaks)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        # The container's root user does not own the checkout, so git needs it marked as safe.
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          gitleaks git --no-banner --redact --config .gitleaks.toml --log-opts="-m $BASE..$HEAD" .
 
       - name: Gate (same script as the pre-commit hook)
         run: scripts/gate.sh

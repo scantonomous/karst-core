@@ -10,11 +10,14 @@ export PYTHONDONTWRITEBYTECODE=1
 
 scripts/preflight.sh
 
-echo "== 1/4 supply chain: cargo vet, no exemptions"
+echo "== 1/5 hygiene: pinning, secrets, advisories, script lint"
+scripts/hygiene.sh
+
+echo "== 2/5 supply chain: cargo vet, no exemptions"
 cargo vet --locked
 python3 -I scripts/check_vet_exemptions.py supply-chain/config.toml
 
-echo "== 2/4 licences, offline-crate allowlist, core boundary, fixtures, check tests"
+echo "== 3/5 licences, offline-crate allowlist, core boundary, fixtures, check tests"
 metadata="$(mktemp "${TMPDIR:-/tmp}/karst-metadata.XXXXXX")"
 trap 'rm -f "$metadata"' EXIT
 # --all-features: optional dependencies must pass the licence and offline checks too.
@@ -25,10 +28,10 @@ python3 -I scripts/check_core.py "$metadata"
 python3 -I scripts/check_fixtures.py .
 python3 -I -m unittest discover -q -s scripts/tests
 
-echo "== 3/4 format"
+echo "== 4/5 format"
 cargo fmt --all --check
 
-echo "== 4/4 lint and test"
+echo "== 5/5 lint and test"
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 
