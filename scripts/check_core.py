@@ -30,7 +30,12 @@ CORE_CRATES = [
 # The AWS SDK's service, configuration, credential and signing crates. Not aws-smithy-*: its HTTP
 # client is what karst-fetch (a core crate) is built on, the same vetted stack Karst uses.
 FORBIDDEN_PREFIXES = (
-    "aws-sdk-", "aws-config", "aws-types", "aws-runtime", "aws-credential-types", "aws-sigv4",
+    "aws-sdk-",
+    "aws-config",
+    "aws-types",
+    "aws-runtime",
+    "aws-credential-types",
+    "aws-sigv4",
 )
 
 

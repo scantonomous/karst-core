@@ -21,22 +21,41 @@ def load(name: str):
     return module
 
 
-def metadata(packages: dict[str, dict], edges: dict[str, list[tuple[str, str | None]]],
-             members: list[str]) -> dict:
+def metadata(
+    packages: dict[str, dict], edges: dict[str, list[tuple[str, str | None]]], members: list[str]
+) -> dict:
     """Synthetic `cargo metadata` output. packages: name -> {license}; edges: name -> [(dep, kind)]."""
-    ids = {name: f"registry+https://github.com/rust-lang/crates.io-index#{name}@1.0.0" for name in packages}
+    ids = {
+        name: f"registry+https://github.com/rust-lang/crates.io-index#{name}@1.0.0"
+        for name in packages
+    }
     for m in members:
         ids[m] = f"path+file:///work/crates/{m}#0.1.0"
     pkgs = []
     for name, pid in ids.items():
-        pkgs.append({"name": name, "version": "1.0.0", "id": pid,
-                     "license": packages.get(name, {}).get("license", "MIT"),
-                     "source": None if name in members else "registry+https://github.com/rust-lang/crates.io-index"})
+        pkgs.append(
+            {
+                "name": name,
+                "version": "1.0.0",
+                "id": pid,
+                "license": packages.get(name, {}).get("license", "MIT"),
+                "source": None
+                if name in members
+                else "registry+https://github.com/rust-lang/crates.io-index",
+            }
+        )
     nodes = []
     for name, pid in ids.items():
-        deps = [{"pkg": ids[d], "dep_kinds": [{"kind": kind, "target": None}]} for d, kind in edges.get(name, [])]
+        deps = [
+            {"pkg": ids[d], "dep_kinds": [{"kind": kind, "target": None}]}
+            for d, kind in edges.get(name, [])
+        ]
         nodes.append({"id": pid, "deps": deps})
-    return {"packages": pkgs, "workspace_members": [ids[m] for m in members], "resolve": {"nodes": nodes}}
+    return {
+        "packages": pkgs,
+        "workspace_members": [ids[m] for m in members],
+        "resolve": {"nodes": nodes},
+    }
 
 
 class VetExemptions(unittest.TestCase):
@@ -54,7 +73,9 @@ class VetExemptions(unittest.TestCase):
     def test_inline_table_form_is_caught(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "config.toml"
-            p.write_text('[cargo-vet]\nversion = "0.10"\n\n[exemptions]\nfoo = [{ version = "1.0.0", criteria = "safe-to-run" }]\n')
+            p.write_text(
+                '[cargo-vet]\nversion = "0.10"\n\n[exemptions]\nfoo = [{ version = "1.0.0", criteria = "safe-to-run" }]\n'
+            )
             self.assertTrue(self.m.check(p))
 
 
@@ -69,7 +90,9 @@ class VetPolicy(unittest.TestCase):
 
     def test_lowered_dependency_criteria_fails(self):
         with tempfile.TemporaryDirectory() as d:
-            p = self.write(d, '[policy.cloud-client]\ndependency-criteria = { some-crate = "safe-to-run" }\n')
+            p = self.write(
+                d, '[policy.cloud-client]\ndependency-criteria = { some-crate = "safe-to-run" }\n'
+            )
             self.assertTrue(self.m.check(p, approved={}))
 
     def test_lowered_first_party_criteria_fails(self):
@@ -79,16 +102,29 @@ class VetPolicy(unittest.TestCase):
 
     def test_safe_to_deploy_and_audit_as_crates_io_pass(self):
         with tempfile.TemporaryDirectory() as d:
-            p = self.write(d, '[policy.app-cli]\ncriteria = "safe-to-deploy"\naudit-as-crates-io = false\n'
-                              'dependency-criteria = { x = ["safe-to-deploy"] }\n')
+            p = self.write(
+                d,
+                '[policy.app-cli]\ncriteria = "safe-to-deploy"\naudit-as-crates-io = false\n'
+                'dependency-criteria = { x = ["safe-to-deploy"] }\n',
+            )
             self.assertEqual(self.m.check(p, approved={}), [])
 
     def test_approved_entry_passes_and_unapproved_value_fails(self):
-        approved = {("rustls-native-certs:0.8.5", "dependency-criteria", "security-framework"): {"reviewed-for-native-certs"}}
+        approved = {
+            ("rustls-native-certs:0.8.5", "dependency-criteria", "security-framework"): {
+                "reviewed-for-native-certs"
+            }
+        }
         with tempfile.TemporaryDirectory() as d:
-            ok = self.write(d, '[policy."rustls-native-certs:0.8.5"]\ndependency-criteria = { security-framework = "reviewed-for-native-certs" }\n')
+            ok = self.write(
+                d,
+                '[policy."rustls-native-certs:0.8.5"]\ndependency-criteria = { security-framework = "reviewed-for-native-certs" }\n',
+            )
             self.assertEqual(self.m.check(ok, approved=approved), [])
-            bad = self.write(d, '[policy."rustls-native-certs:0.8.5"]\ndependency-criteria = { security-framework = [] }\n')
+            bad = self.write(
+                d,
+                '[policy."rustls-native-certs:0.8.5"]\ndependency-criteria = { security-framework = [] }\n',
+            )
             self.assertTrue(self.m.check(bad, approved=approved))
 
     def test_repo_approved_list_parses(self):
@@ -102,12 +138,28 @@ class OfflineDeps(unittest.TestCase):
         self.members = ["data-model", "data-graph", "cloud-client"]
 
     def run_case(self, extra_edges):
-        edges = {"data-graph": [("data-model", None), ("serde", None)], "data-model": [("serde", None)],
-                 "cloud-client": [("aws-config", None)]}
+        edges = {
+            "data-graph": [("data-model", None), ("serde", None)],
+            "data-model": [("serde", None)],
+            "cloud-client": [("aws-config", None)],
+        }
         for src, dst in extra_edges:
             edges.setdefault(src, []).append((dst, None))
-        pkgs = {n: {} for n in ("serde", "serde_json", "aws-config", "native-tls", "openssl", "unlisted", "helper")}
-        return self.m.check(metadata(pkgs, edges, self.members), ["data-model", "data-graph"], self.allow)
+        pkgs = {
+            n: {}
+            for n in (
+                "serde",
+                "serde_json",
+                "aws-config",
+                "native-tls",
+                "openssl",
+                "unlisted",
+                "helper",
+            )
+        }
+        return self.m.check(
+            metadata(pkgs, edges, self.members), ["data-model", "data-graph"], self.allow
+        )
 
     def test_clean_graph_passes_even_though_cloud_client_reaches_aws(self):
         self.assertEqual(self.run_case([]), [])
@@ -169,7 +221,9 @@ class CoreBoundary(unittest.TestCase):
                 self.assertTrue(any(bad in p for p in problems), problems)
 
     def test_private_crates_may_reach_anything(self):
-        self.assertEqual(self.check({"cloud-client": [("aws-sdk-s3", None), ("data-model", None)]}), [])
+        self.assertEqual(
+            self.check({"cloud-client": [("aws-sdk-s3", None), ("data-model", None)]}), []
+        )
 
     def test_missing_core_crate_is_an_error(self):
         self.assertTrue(self.check({}, core=("core-a", "core-z")))
@@ -187,16 +241,31 @@ class Licenses(unittest.TestCase):
 
     def test_expressions(self):
         cases = {
-            "MIT": True, "MIT OR Apache-2.0": True, "MIT/Apache-2.0": True, "Apache-2.0 AND ISC": True,
-            "(MIT OR Apache-2.0) AND Unicode-3.0": True, "Apache-2.0 WITH LLVM-exception OR MIT": True,
-            "GPL-3.0-only": False, "MIT OR GPL-3.0-only": True, "MIT AND GPL-3.0-only": False,
-            "AGPL-3.0": False, "SSPL-1.0": False, "BUSL-1.1": False, "LicenseRef-Proprietary": False,
-            "Apache-2.0 WITH Classpath-exception-2.0": False, "": False, "MIT OR": False,
+            "MIT": True,
+            "MIT OR Apache-2.0": True,
+            "MIT/Apache-2.0": True,
+            "Apache-2.0 AND ISC": True,
+            "(MIT OR Apache-2.0) AND Unicode-3.0": True,
+            "Apache-2.0 WITH LLVM-exception OR MIT": True,
+            "GPL-3.0-only": False,
+            "MIT OR GPL-3.0-only": True,
+            "MIT AND GPL-3.0-only": False,
+            "AGPL-3.0": False,
+            "SSPL-1.0": False,
+            "BUSL-1.1": False,
+            "LicenseRef-Proprietary": False,
+            "Apache-2.0 WITH Classpath-exception-2.0": False,
+            "": False,
+            "MIT OR": False,
             "GPL-2.0-only WITH Classpath-exception-2.0 OR MIT": True,
             "MIT OR GPL-2.0-only WITH Classpath-exception-2.0": True,
-            "MIT!": False, "MIT; GPL-3.0": False, "MIT,Apache-2.0": False,
-            "MIT OR GPL-3.0-only WITH )": False, "MIT OR GPL-3.0-only WITH OR": False,
-            "MIT OR GPL-3.0-only WITH (": False, "MIT OR GPL-3.0-only WITH": False,
+            "MIT!": False,
+            "MIT; GPL-3.0": False,
+            "MIT,Apache-2.0": False,
+            "MIT OR GPL-3.0-only WITH )": False,
+            "MIT OR GPL-3.0-only WITH OR": False,
+            "MIT OR GPL-3.0-only WITH (": False,
+            "MIT OR GPL-3.0-only WITH": False,
             "MIT WITH LLVM-exception WITH LLVM-exception": False,
         }
         for expr, ok in cases.items():
@@ -204,9 +273,18 @@ class Licenses(unittest.TestCase):
                 self.assertEqual(self.m.acceptable(expr), ok)
 
     def test_check_flags_third_party_only(self):
-        md = metadata({"good": {"license": "MIT"}, "bad": {"license": "GPL-2.0-only"}, "none": {"license": None}},
-                      {"app-cli": [("good", None), ("bad", None), ("none", None)]}, ["app-cli"])
-        md["packages"] = [dict(p, license=None) if p["name"] == "app-cli" else p for p in md["packages"]]
+        md = metadata(
+            {
+                "good": {"license": "MIT"},
+                "bad": {"license": "GPL-2.0-only"},
+                "none": {"license": None},
+            },
+            {"app-cli": [("good", None), ("bad", None), ("none", None)]},
+            ["app-cli"],
+        )
+        md["packages"] = [
+            dict(p, license=None) if p["name"] == "app-cli" else p for p in md["packages"]
+        ]
         problems = self.m.check(md)
         self.assertEqual(len(problems), 2, problems)
         self.assertTrue(any("bad" in p for p in problems))
@@ -224,7 +302,11 @@ class Fixtures(unittest.TestCase):
 
     def test_synthetic_account_passes(self):
         with tempfile.TemporaryDirectory() as d:
-            self.write(Path(d), "aws/lambda.json", json.dumps({"arn": "arn:aws:lambda:us-west-2:123456789012:function:f"}))
+            self.write(
+                Path(d),
+                "aws/lambda.json",
+                json.dumps({"arn": "arn:aws:lambda:us-west-2:123456789012:function:f"}),
+            )
             self.assertEqual(self.m.check([Path(d)], Path(d) / "ALLOWED_ACCOUNT_IDS"), [])
 
     def test_real_looking_account_fails(self):
@@ -246,7 +328,11 @@ class Fixtures(unittest.TestCase):
     def test_presigned_url_markers_fail(self):
         for marker in ("X-Amz-Signature", "X-Amz-Credential", "X-Amz-Security-Token"):
             with self.subTest(marker=marker), tempfile.TemporaryDirectory() as d:
-                self.write(Path(d), "aws/code.json", f'{{"Location": "https://example.invalid/x?{marker}=abc"}}')
+                self.write(
+                    Path(d),
+                    "aws/code.json",
+                    f'{{"Location": "https://example.invalid/x?{marker}=abc"}}',
+                )
                 self.assertTrue(self.m.check([Path(d)], Path(d) / "ALLOWED_ACCOUNT_IDS"))
 
     def test_non_text_fixture_fails(self):
@@ -256,7 +342,9 @@ class Fixtures(unittest.TestCase):
 
     def test_missing_root_fails(self):
         with tempfile.TemporaryDirectory() as d:
-            self.assertTrue(self.m.check([Path(d) / "no-such-dir"], Path(d) / "ALLOWED_ACCOUNT_IDS"))
+            self.assertTrue(
+                self.m.check([Path(d) / "no-such-dir"], Path(d) / "ALLOWED_ACCOUNT_IDS")
+            )
 
     def test_every_root_is_scanned(self):
         with tempfile.TemporaryDirectory() as d:
@@ -269,13 +357,19 @@ class Fixtures(unittest.TestCase):
     def test_discovery_finds_nested_fixture_dirs_and_skips_target(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            for sub in ("tests/fixtures", "crates/cloud-client/tests/fixtures", "target/debug/fixtures", ".git/fixtures"):
+            for sub in (
+                "tests/fixtures",
+                "crates/cloud-client/tests/fixtures",
+                "target/debug/fixtures",
+                ".git/fixtures",
+            ):
                 (root / sub).mkdir(parents=True)
             found = sorted(str(p.relative_to(root)) for p in self.m.discover(root))
             self.assertEqual(found, ["crates/cloud-client/tests/fixtures", "tests/fixtures"])
 
     def test_a_listed_binary_passes_only_with_its_exact_bytes(self):
         import hashlib
+
         with tempfile.TemporaryDirectory() as d:
             repo = Path(d)
             fixtures = repo / "crates/x/tests/fixtures"

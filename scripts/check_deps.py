@@ -20,7 +20,12 @@ import sys
 from pathlib import Path
 
 OFFLINE_CRATES = [
-    "karst-base", "karst-vulndb", "karst-version", "karst-osv", "karst-registry", "karst-sandbox",
+    "karst-base",
+    "karst-vulndb",
+    "karst-version",
+    "karst-osv",
+    "karst-registry",
+    "karst-sandbox",
     "karst-artifacts",
 ]
 
@@ -61,7 +66,9 @@ def check(md: dict, offline: list[str], allow: set[str]) -> list[str]:
                 while cur in parent:
                     cur = parent[cur]
                     path.append(by_id[cur]["name"])
-                problems.append(f"{crate} reaches {name} (via {' <- '.join(path)}), which is not in the offline allowlist")
+                problems.append(
+                    f"{crate} reaches {name} (via {' <- '.join(path)}), which is not in the offline allowlist"
+                )
     return problems
 
 
