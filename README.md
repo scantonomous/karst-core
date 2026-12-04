@@ -46,6 +46,10 @@ karst-version = { git = "https://github.com/scantonomous/karst-core", tag = "v0.
 The crates are built and tested on Linux. `karst-sandbox` supports Linux on aarch64 and x86_64
 only, and `karst-vulndb` and `karst-dbupdate` use Unix file permissions.
 
+`karst-sandbox` requires Landlock ABI 6, so Linux 6.12 or later with Landlock enabled. It refuses
+to run a child without it, and the gate's containment tests fail rather than skip. In a
+container, the host's kernel is the one that counts.
+
 ## Building
 
 The toolchain is pinned in `rust-toolchain.toml`. Before committing, run the gate, which is the
