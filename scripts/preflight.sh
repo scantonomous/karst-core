@@ -45,5 +45,6 @@ version pinstack "$(pinned pinstack)" "$(pinstack --version 2>/dev/null || true)
 version ruff "$(pinned ruff)" "$(ruff --version 2>/dev/null || true)"
 version gitleaks "$GITLEAKS_VERSION" "$(gitleaks version 2>/dev/null || true)"
 version osv-scanner "$OSV_SCANNER_VERSION" "$(osv-scanner --version 2>/dev/null | head -1 || true)"
+version zizmor "$(pinned zizmor)" "$(zizmor --version 2>/dev/null || true)"
 need shellcheck "your distribution's shellcheck package"
 exit "$missing"

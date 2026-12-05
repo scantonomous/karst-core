@@ -108,17 +108,18 @@ jobs:
           key: ${{ steps.target-cache.outputs.cache-primary-key }}
 
       # The hygiene step's tools, at the versions tools/hygiene pins (tools/hygiene/README.md):
-      # pinstack and ruff by hash, gitleaks as the reviewed release tarball, and osv-scanner built
-      # from its reviewed commit (cached below; after the caches above, so nothing
-      # here runs before they are saved). shellcheck came from Ubuntu above.
-      - name: Hygiene tools (pinstack, ruff, gitleaks)
+      # pinstack, ruff and zizmor by hash, gitleaks as the reviewed release tarball, and
+      # osv-scanner built from its reviewed commit (cached below; after the caches above, so
+      # nothing here runs before they are saved). shellcheck came from Ubuntu above.
+      - name: Hygiene tools (pinstack, ruff, zizmor, gitleaks)
         run: |
           . tools/hygiene/versions.sh
           mkdir -p "$RUNNER_TEMP/hygiene/bin"
           python3 -m venv "$RUNNER_TEMP/hygiene/venv"
           "$RUNNER_TEMP/hygiene/venv/bin/pip" install --no-deps --only-binary=:all: --require-hashes \
             -r tools/hygiene/requirements.txt
-          ln -s "$RUNNER_TEMP/hygiene/venv/bin/pinstack" "$RUNNER_TEMP/hygiene/venv/bin/ruff" "$RUNNER_TEMP/hygiene/bin/"
+          ln -s "$RUNNER_TEMP/hygiene/venv/bin/pinstack" "$RUNNER_TEMP/hygiene/venv/bin/ruff" \
+            "$RUNNER_TEMP/hygiene/venv/bin/zizmor" "$RUNNER_TEMP/hygiene/bin/"
           curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_arm64.tar.gz"
           echo "${GITLEAKS_LINUX_ARM64_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
