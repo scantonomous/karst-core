@@ -53,9 +53,9 @@ container, the host's kernel is the one that counts.
 ## Building
 
 The toolchain is pinned in `rust-toolchain.toml`. The gate also needs cargo-vet
-(`tools/cargo-vet/README.md`) and the hygiene tools: pinstack, ruff, gitleaks, osv-scanner and
-shellcheck (`tools/hygiene/README.md`). Before committing, run the gate, which is the same script
-CI runs:
+(`tools/cargo-vet/README.md`) and the hygiene tools: pinstack, ruff, gitleaks, osv-scanner,
+shellcheck and zizmor (`tools/hygiene/README.md`). Before committing, run the gate, which is the
+same script CI runs:
 
 ```sh
 scripts/setup.sh   # once: enables the pre-commit hook and checks the tools
@@ -66,7 +66,8 @@ The gate runs, in order:
 
 1. hygiene, which compiles nothing (`scripts/hygiene.sh`): dependency pinning (pinstack), secrets
    (gitleaks), known advisories in every lockfile (osv-scanner, `scripts/check_advisories.sh`),
-   and lint and format for the Python and shell scripts (ruff, shellcheck);
+   lint and format for the Python and shell scripts (ruff, shellcheck), and the GitHub Actions
+   workflow (zizmor);
 2. `cargo vet` with no exemptions, before anything compiles. Every third-party crate has an
    audit in `supply-chain/` or one imported from a published audit set;
 3. the licence check, the offline-crate allowlist, the boundary check (`scripts/check_core.py`:

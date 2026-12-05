@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The gate's first step: checks that compile nothing. Dependency pinning (pinstack), committed
-# secrets (gitleaks), known advisories in every lockfile (osv-scanner), and lint and format for
-# the Python and shell scripts (ruff, shellcheck). scripts/gate.sh runs it; it can run alone too.
+# secrets (gitleaks), known advisories in every lockfile (osv-scanner), lint and format for the
+# Python and shell scripts (ruff, shellcheck), and the GitHub Actions workflows (zizmor).
+# scripts/gate.sh runs it; it can run alone too.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 
@@ -24,3 +25,7 @@ echo "-- shellcheck: shell scripts"
 mapfile -t scripts < <(find . \( -path ./target -o -path ./.git -o -path '*/tests/fixtures' \) -prune \
     -o -type f \( -name '*.sh' -o -path './.githooks/*' \) -print | sort)
 shellcheck "${scripts[@]}"
+
+echo "-- zizmor: GitHub Actions workflows"
+# Offline: no GitHub API calls, so no token is read or sent.
+zizmor --offline --no-progress .
