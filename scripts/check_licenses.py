@@ -17,8 +17,20 @@ import sys
 from pathlib import Path
 
 ALLOWED = {
-    "MIT", "MIT-0", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "0BSD",
-    "Unicode-3.0", "Unicode-DFS-2016", "CC0-1.0", "Unlicense", "BSL-1.0", "MPL-2.0",
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "0BSD",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "CC0-1.0",
+    "Unlicense",
+    "BSL-1.0",
+    "MPL-2.0",
 }
 EXCEPTIONS = {"LLVM-exception"}
 
@@ -117,7 +129,9 @@ def check(md: dict) -> list[str]:
     for pid in sorted(seen - members, key=lambda i: (by_id[i]["name"], by_id[i]["version"])):
         p = by_id[pid]
         if not acceptable(p.get("license")):
-            problems.append(f"{p['name']} {p['version']}: licence {p.get('license')!r} is not acceptable")
+            problems.append(
+                f"{p['name']} {p['version']}: licence {p.get('license')!r} is not acceptable"
+            )
     return problems
 
 

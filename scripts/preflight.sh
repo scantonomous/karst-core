@@ -26,4 +26,24 @@ if have_vet="$(cargo vet --version 2>/dev/null | awk '{print $2}')" && [[ -n "$h
 else
     echo "preflight: missing cargo-vet $want_vet (see tools/cargo-vet/README.md)" >&2; missing=1
 fi
+
+# The hygiene tools (scripts/hygiene.sh), at the versions tools/hygiene pins; see its README.
+# The distribution supplies shellcheck, at whatever version it ships.
+# shellcheck source=tools/hygiene/versions.sh
+. tools/hygiene/versions.sh
+pinned() { sed -n "s/^$1==\([^ ]*\).*/\1/p" tools/hygiene/requirements.txt; }
+version() { # tool, wanted version, the tool's version output
+    if [[ -z "$2" ]]; then
+        echo "preflight: cannot read the pinned version of $1 from tools/hygiene" >&2; missing=1
+    elif [[ -z "$3" ]]; then
+        echo "preflight: missing $1 $2 (see tools/hygiene/README.md)" >&2; missing=1
+    elif ! [[ "$3" =~ (^|[^0-9.])v?${2//./\\.}($|[^0-9.]) ]]; then
+        echo "preflight: $1 reports '$3', expected $2 (see tools/hygiene/README.md)" >&2; missing=1
+    fi
+}
+version pinstack "$(pinned pinstack)" "$(pinstack --version 2>/dev/null || true)"
+version ruff "$(pinned ruff)" "$(ruff --version 2>/dev/null || true)"
+version gitleaks "$GITLEAKS_VERSION" "$(gitleaks version 2>/dev/null || true)"
+version osv-scanner "$OSV_SCANNER_VERSION" "$(osv-scanner --version 2>/dev/null | head -1 || true)"
+need shellcheck "your distribution's shellcheck package"
 exit "$missing"

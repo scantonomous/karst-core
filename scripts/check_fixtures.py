@@ -36,7 +36,9 @@ SKIP_DIRS = {".git", "target", "node_modules", "__pycache__"}
 VERSION_VECTOR_DIRS = (("crates", "karst-version", "tests", "fixtures"),)
 # Signed files kept byte for byte (a signature covers them, so a digit can't be changed): in these
 # only, a 12-digit run inside a 64-character hex SHA-256 digest is part of the digest, not an ID.
-SIGNED_FIXTURES = (("crates", "karst-osv", "tests", "fixtures", "amazon", "al2023-core-repomd.xml"),)
+SIGNED_FIXTURES = (
+    ("crates", "karst-osv", "tests", "fixtures", "amazon", "al2023-core-repomd.xml"),
+)
 SHA256_HEX_RE = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])")
 
 
@@ -118,12 +120,16 @@ def check(roots: list[Path], allowlist: Path, repo: Path | None = None) -> list[
             if rel is not None and rel in binaries:
                 digest = hashlib.sha256(path.read_bytes()).hexdigest()
                 if digest != binaries[rel]:
-                    problems.append(f"{path}: SHA-256 {digest} is not the one {BINARY_ALLOWLIST.name} allows")
+                    problems.append(
+                        f"{path}: SHA-256 {digest} is not the one {BINARY_ALLOWLIST.name} allows"
+                    )
                 continue
             try:
                 text = path.read_text(encoding="utf-8")
             except UnicodeDecodeError:
-                problems.append(f"{path}: not UTF-8 text; fixtures must be reviewable text ({BINARY_ALLOWLIST.name} lists the exceptions)")
+                problems.append(
+                    f"{path}: not UTF-8 text; fixtures must be reviewable text ({BINARY_ALLOWLIST.name} lists the exceptions)"
+                )
                 continue
             check_ids = account_ids_apply(root)
             signed = any(path.parts[-len(f) :] == f for f in SIGNED_FIXTURES)
@@ -133,10 +139,14 @@ def check(roots: list[Path], allowlist: Path, repo: Path | None = None) -> list[
                     if signed and in_digest(line, found.start(), found.end()):
                         continue
                     if match not in allowed:
-                        problems.append(f"{path}:{n}: account-like ID {match} is not synthetic ({ALLOWLIST.name})")
+                        problems.append(
+                            f"{path}:{n}: account-like ID {match} is not synthetic ({ALLOWLIST.name})"
+                        )
                 for marker in FORBIDDEN:
                     if marker.lower() in line.lower():
-                        problems.append(f"{path}:{n}: contains {marker}; replace presigned URLs with synthetic ones")
+                        problems.append(
+                            f"{path}:{n}: contains {marker}; replace presigned URLs with synthetic ones"
+                        )
     return problems
 
 
@@ -144,7 +154,10 @@ def main(argv: list[str]) -> int:
     repo = Path(argv[1]) if len(argv) > 1 else Path(".")
     try:
         if not (repo / ALLOWLIST.parent).is_dir():
-            print(f"check_fixtures: {repo / ALLOWLIST.parent} is missing (it holds {ALLOWLIST.name})", file=sys.stderr)
+            print(
+                f"check_fixtures: {repo / ALLOWLIST.parent} is missing (it holds {ALLOWLIST.name})",
+                file=sys.stderr,
+            )
             return 2
         problems = check(discover(repo), repo / ALLOWLIST, repo)
     except OSError as e:

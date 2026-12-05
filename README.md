@@ -52,8 +52,10 @@ container, the host's kernel is the one that counts.
 
 ## Building
 
-The toolchain is pinned in `rust-toolchain.toml`. Before committing, run the gate, which is the
-same script CI runs:
+The toolchain is pinned in `rust-toolchain.toml`. The gate also needs cargo-vet
+(`tools/cargo-vet/README.md`) and the hygiene tools: pinstack, ruff, gitleaks, osv-scanner and
+shellcheck (`tools/hygiene/README.md`). Before committing, run the gate, which is the same script
+CI runs:
 
 ```sh
 scripts/setup.sh   # once: enables the pre-commit hook and checks the tools
@@ -62,13 +64,18 @@ scripts/gate.sh
 
 The gate runs, in order:
 
-1. `cargo vet` with no exemptions, before anything compiles. Every third-party crate has an
+1. hygiene, which compiles nothing (`scripts/hygiene.sh`): dependency pinning (pinstack), secrets
+   (gitleaks), known advisories in every lockfile (osv-scanner, `scripts/check_advisories.sh`),
+   and lint and format for the Python and shell scripts (ruff, shellcheck);
+2. `cargo vet` with no exemptions, before anything compiles. Every third-party crate has an
    audit in `supply-chain/` or one imported from a published audit set;
-2. the licence check, the offline-crate allowlist, the boundary check (`scripts/check_core.py`:
+3. the licence check, the offline-crate allowlist, the boundary check (`scripts/check_core.py`:
    no crate depends on the AWS SDK's service, configuration, credential or signing crates), and
    the fixture check (`scripts/check_fixtures.py`: committed test data is synthetic);
-3. `cargo fmt --check`;
-4. `cargo clippy` with warnings denied, and `cargo test`.
+4. `cargo fmt --check`;
+5. `cargo clippy` with warnings denied, and `cargo test`.
+
+In a pull request, CI also scans each of its commits for secrets (`gitleaks git`).
 
 Dependencies are added only after their source has been reviewed (`supply-chain/README.md`).
 

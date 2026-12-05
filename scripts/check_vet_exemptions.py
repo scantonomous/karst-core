@@ -18,10 +18,12 @@ import sys
 import tomllib
 from pathlib import Path
 
-
 APPROVED = Path(__file__).with_name("approved_vet_policy.toml")
-DEFAULT_OK = {"criteria": {"safe-to-deploy"}, "dev-criteria": {"safe-to-deploy", "safe-to-run"},
-              "dependency-criteria": {"safe-to-deploy"}}
+DEFAULT_OK = {
+    "criteria": {"safe-to-deploy"},
+    "dev-criteria": {"safe-to-deploy", "safe-to-run"},
+    "dependency-criteria": {"safe-to-deploy"},
+}
 
 
 def load_approved(path: Path) -> dict[tuple[str, str, str], set[str]]:
@@ -49,18 +51,28 @@ def check(path: Path, approved: dict | None = None) -> list[str]:
     if exemptions:
         count = sum(len(v) if isinstance(v, list) else 1 for v in exemptions.values())
         names = ", ".join(sorted(exemptions)[:10]) + (" ..." if len(exemptions) > 10 else "")
-        problems.append(f"{path}: {count} cargo-vet exemptions ({len(exemptions)} crates: {names}); audit them instead")
+        problems.append(
+            f"{path}: {count} cargo-vet exemptions ({len(exemptions)} crates: {names}); audit them instead"
+        )
     for key, entry in (config.get("policy") or {}).items():
         for field in ("criteria", "dev-criteria"):
             if field in entry:
                 values = _as_set(entry[field])
-                if not values or not values <= DEFAULT_OK[field] | approved.get((key, field, ""), set()):
-                    problems.append(f"{path}: [policy.{key}] {field} = {sorted(values)} is not approved")
+                if not values or not values <= DEFAULT_OK[field] | approved.get(
+                    (key, field, ""), set()
+                ):
+                    problems.append(
+                        f"{path}: [policy.{key}] {field} = {sorted(values)} is not approved"
+                    )
         for dep, value in (entry.get("dependency-criteria") or {}).items():
             values = _as_set(value)
-            allowed = DEFAULT_OK["dependency-criteria"] | approved.get((key, "dependency-criteria", dep), set())
+            allowed = DEFAULT_OK["dependency-criteria"] | approved.get(
+                (key, "dependency-criteria", dep), set()
+            )
             if not values or not values <= allowed:
-                problems.append(f"{path}: [policy.{key}] dependency-criteria {dep} = {sorted(values)} is not approved")
+                problems.append(
+                    f"{path}: [policy.{key}] dependency-criteria {dep} = {sorted(values)} is not approved"
+                )
     return problems
 
 

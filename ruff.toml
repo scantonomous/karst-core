@@ -1,0 +1,12 @@
+# Lint and format settings for the Python scripts; scripts/hygiene.sh runs both.
+target-version = "py311"
+line-length = 100
+# Test fixtures are inputs to the cataloging tests, not code of ours.
+extend-exclude = ["crates/*/tests/fixtures"]
+
+[lint]
+# pycodestyle, Pyflakes, bugbear, pyupgrade, import order, and flake8-bandit's security rules.
+select = ["E", "F", "W", "B", "UP", "I", "S"]
+# E501: the formatter owns line length and leaves long strings as they are.
+# S603, S607: the scripts run git, go and cargo by name, with argument lists and no shell.
+ignore = ["E501", "S603", "S607"]

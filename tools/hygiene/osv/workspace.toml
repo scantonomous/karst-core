@@ -1,0 +1,2 @@
+# The workspace's Cargo.lock accepts no advisory: one found there is fixed, not ignored. This
+# file stays empty; scripts/check_advisories.sh passes it so that no other osv-scanner.toml applies.
