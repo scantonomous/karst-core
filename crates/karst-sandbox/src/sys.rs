@@ -2,7 +2,8 @@
 //! one exception). Each function is a thin wrapper around one or two calls with integer arguments
 //! or pointers to locals; the safety argument is at each block.
 //!
-//! [`drop_capabilities`], [`set_limits`] and [`mark_descriptors_cloexec`] run in the child
+//! [`drop_capabilities`], [`set_limits`], [`die_with_parent`] and [`mark_descriptors_cloexec`]
+//! run in the child
 //! between `fork` and `exec`, so they must be async-signal-safe: no allocation, no locks, errors
 //! only as raw errno.
 
@@ -25,6 +26,8 @@ pub(crate) struct RawLimits {
     /// RLIMIT_DATA, and an unprivileged child may raise its soft limit to the hard one; so both
     /// are pinned to a finite value.
     pub(crate) stack: u64,
+    /// RLIMIT_CPU, in seconds: a backstop the kernel enforces with no supervisor alive.
+    pub(crate) cpu_seconds: u64,
 }
 
 fn check(ret: libc::c_int) -> io::Result<()> {
@@ -50,8 +53,23 @@ pub(crate) fn set_limits(limits: &RawLimits) -> io::Result<()> {
     set_limit(libc::RLIMIT_NOFILE, limits.open_files)?;
     set_limit(libc::RLIMIT_DATA, limits.data)?;
     set_limit(libc::RLIMIT_STACK, limits.stack)?;
+    set_limit(libc::RLIMIT_CPU, limits.cpu_seconds)?;
     // No core dumps: one would hold whatever hostile input the child had in memory.
     set_limit(libc::RLIMIT_CORE, 0)
+}
+
+/// Arms `SIGKILL` for when the thread that forked this process exits, so the child never
+/// outlives its supervisor, then checks that `parent` (read before `fork`) is still the parent:
+/// if it died before the signal was armed, nothing would ever send it. Async-signal-safe.
+pub(crate) fn die_with_parent(parent: u32) -> io::Result<()> {
+    prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL as libc::c_ulong)?;
+    // SAFETY: no arguments; getppid cannot fail.
+    let now = unsafe { libc::getppid() };
+    if u32::try_from(now).ok() == Some(parent) {
+        Ok(())
+    } else {
+        Err(io::Error::from_raw_os_error(libc::ESRCH))
+    }
 }
 
 /// Whether Karst runs as root (effective UID 0). Read before `fork`.
@@ -202,7 +220,7 @@ where
     F: FnMut() -> io::Result<()> + Send + Sync + 'static,
 {
     // SAFETY: every hook the runner registers is async-signal-safe: it calls only prctl,
-    // capset, setrlimit,
+    // getppid, capset, setrlimit,
     // close_range, Landlock's restrict_self (prctl and landlock_restrict_self, building the
     // error from errno without allocating) and seccompiler's apply_filter (prctl and seccomp,
     // likewise), on values built before fork.
