@@ -446,6 +446,29 @@ const GMP: &str = "pkg:rpm/amzn/gmp@6.2.1-2.amzn2023.0.2?arch=x86_64&distro=amzn
                    upstream=gmp-6.2.1-2.amzn2023.0.2.src.rpm";
 
 #[test]
+fn sqlite_rpm_databases_past_the_cap_are_not_read() -> R<()> {
+    // Each database's work is bounded, so their number must be too: past the cap, the rest
+    // are a reason, not read.
+    let dir = TestDir::new("detect-rpmdb-many")?;
+    let db = rpmdb("al2023")?;
+    let paths: Vec<String> = (0..=MAX_SQLITE_RPM_DATABASES)
+        .map(|i| format!("/c{i:02}/var/lib/rpm/rpmdb.sqlite"))
+        .collect();
+    let files: Vec<(&str, &[u8])> = paths.iter().map(|p| (p.as_str(), db.as_slice())).collect();
+    let mut map = tree(&dir, &files)?;
+    let c = catalog(&dir, &mut map, al2023_doc(&paths[0], json!([]))?);
+    let why = reasons(&c);
+    assert!(
+        why.iter()
+            .any(|r| r.contains("more SQLite RPM databases than")),
+        "{why:?}"
+    );
+    // The ones within the cap were read.
+    assert!(!c.packages.is_empty());
+    Ok(())
+}
+
+#[test]
 fn a_sqlite_rpm_database_is_read_into_the_catalog_as_syft_would() -> R<()> {
     let dir = TestDir::new("detect-rpmdb-al2023")?;
     let db = rpmdb("al2023")?;
@@ -701,16 +724,31 @@ fn many_databases_drop_their_unknowns_in_one_pass() -> R<()> {
     )?;
     read_rpm_databases(&dir, &map, b"", &mut doc);
     assert_eq!(doc.sqlite_rpm.handled.len(), count);
-    assert!(doc.files.items.iter().all(|f| f.unknowns == Unknowns::None));
-    // The same reason 3,000 times is kept once: the reader's reasons are distinct and capped.
-    assert_eq!(doc.sqlite_rpm.reasons.len(), 1);
+    // The ones read lose Syft's unknown; the ones past the cap keep it.
+    let kept = doc
+        .files
+        .items
+        .iter()
+        .filter(|f| f.unknowns != Unknowns::None)
+        .count();
+    assert_eq!(kept, count - MAX_SQLITE_RPM_DATABASES);
+    // The same reason thousands of times is kept once: the reader's reasons are distinct and
+    // capped. Past the first MAX_SQLITE_RPM_DATABASES, the rest aren't read: one more reason.
+    assert_eq!(doc.sqlite_rpm.reasons.len(), 2);
     let c = map_catalog(&doc, &map, b"");
-    // One reason for all of them: the store's reasons are deduplicated.
-    assert_eq!(
-        reasons(&c),
-        [format!(
-            "{SQLITE_RPM_REASON} (the database's length doesn't match its pages)"
-        )]
-    );
+    // One reason for each kind: the store's reasons are deduplicated. Syft's own unknowns at
+    // the unread ones give the plain reason.
+    let mut expected = [
+        SQLITE_RPM_REASON.to_owned(),
+        format!("{SQLITE_RPM_REASON} (the database's length doesn't match its pages)"),
+        format!(
+            "{SQLITE_RPM_REASON} (more SQLite RPM databases than the \
+             {MAX_SQLITE_RPM_DATABASES} read in one tree)"
+        ),
+    ];
+    let mut got = reasons(&c);
+    got.sort();
+    expected.sort();
+    assert_eq!(got, expected);
     Ok(())
 }

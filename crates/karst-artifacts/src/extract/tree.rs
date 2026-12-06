@@ -50,6 +50,10 @@ const WHITEOUT: &[u8] = b".wh.";
 const OPAQUE: &[u8] = b".wh..wh..opq";
 /// Other `.wh..wh.` names are AUFS bookkeeping, never content.
 const AUFS_META: &[u8] = b".wh..wh.";
+/// Nodes all of an artifact's whiteouts may walk, per node `max_files` allows. A whiteout walks
+/// everything under its directory and skips what its own layer wrote, so without a cap a layer
+/// of files followed by as many opaque whiteouts costs their product.
+const WHITEOUT_WORK_PER_FILE: u64 = 4;
 /// How often, in entries, the staging directory is touched so a sweep never takes it for an
 /// abandoned one.
 const HEARTBEAT_EVERY: u64 = 4096;
@@ -165,6 +169,8 @@ pub(crate) struct Tree {
     whiteouts: bool,
     /// Nodes created, implicit directories included, against `max_files`.
     entries: u64,
+    /// Nodes whiteouts walked, against [`WHITEOUT_WORK_PER_FILE`] times `max_files`.
+    whiteout_visits: u64,
     /// Bytes of the map's keys and of its symlinks' targets, against `max_path_bytes`: bounds
     /// the memory the map holds.
     path_bytes: u64,
@@ -219,6 +225,7 @@ impl Tree {
             limits,
             whiteouts,
             entries: 0,
+            whiteout_visits: 0,
             path_bytes: 0,
             skipped: BTreeMap::new(),
             notes: Vec::new(),
@@ -703,7 +710,12 @@ impl Tree {
         layer: usize,
         include_self: bool,
     ) -> Result<(), ApplyError> {
-        for k in self.subtree(key, include_self).iter().rev() {
+        let keys = self.subtree(key, include_self);
+        self.whiteout_visits = self.whiteout_visits.saturating_add(keys.len() as u64);
+        if self.whiteout_visits > self.limits.max_files.saturating_mul(WHITEOUT_WORK_PER_FILE) {
+            return Err(ApplyError::Cap("the whiteout work cap"));
+        }
+        for k in keys.iter().rev() {
             let Some(node) = self.nodes.get(k) else {
                 continue;
             };

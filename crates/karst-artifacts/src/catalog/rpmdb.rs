@@ -61,10 +61,10 @@ pub const RPM_DB_CATALOGER: &str = "rpm-db-cataloger";
 /// `maxLinkResolutionDepth`, which Syft's resolvers use.
 pub const MAX_LINKS: usize = 100;
 
-/// The most bytes of work resolving one database's listed files against the map: 256 MiB.
-/// Each step is charged the length of the path it handles (a path restarted after a link, a
-/// map lookup), so a symlink loop or a deep tree costs its real price. Past it the database
-/// fails.
+/// The most bytes of work resolving the listed files of a tree's databases against the map,
+/// all of them together: 256 MiB. Each step is charged the length of the path it handles (a
+/// path restarted after a link, a map lookup), so a symlink loop or a deep tree costs its real
+/// price. Past it the database being read, and any after it, fail.
 ///
 /// Directories are resolved once each and cached, so an honest database costs about one
 /// lookup a file plus one walk a distinct directory: for the largest fixture (31,769 files in

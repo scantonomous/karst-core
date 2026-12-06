@@ -103,6 +103,10 @@ const TAR_MAGIC_AT: usize = 257;
 const TAR_MAGIC: &[u8] = b"ustar";
 /// The file names of the RPM databases, under a directory named `rpm`.
 const RPM_DATABASES: &[&[u8]] = &[b"rpmdb.sqlite", b"Packages", b"Packages.db"];
+
+/// The most SQLite RPM databases read in one tree. An image has one; each read costs work, so
+/// a tree holding thousands is a reason, not thousands of reads.
+pub const MAX_SQLITE_RPM_DATABASES: usize = 16;
 /// The directories Syft's RPM cataloger reads them in, at any depth (Syft v1.55.0,
 /// `syft/pkg/rpm.go`, `RpmDBGlob`).
 const SYFT_RPM_DIRS: &[&[u8]] = &[b"var/lib/rpm", b"usr/share/rpm", b"usr/lib/sysimage/rpm"];
@@ -155,6 +159,9 @@ pub fn read_rpm_databases(tree_root: &Path, map: &FileMap, prefix: &[u8], doc: &
     let mut added = HashSet::new();
     // The databases Karst's reader answers for, read or not: their map indices.
     let mut answered: HashSet<usize> = HashSet::new();
+    // One resolver, its cache and its work budget, for every database in the tree: a budget per
+    // database would let a tree of many spend it many times.
+    let mut resolver = Resolver::new(&map.files, prefix);
     let mut number = 0usize;
     for (at, file) in map.files.iter().enumerate() {
         if !matches!(file.kind, FileKind::Regular { .. }) {
@@ -182,8 +189,15 @@ pub fn read_rpm_databases(tree_root: &Path, map: &FileMap, prefix: &[u8], doc: &
             read.reason(SQLITE_RPM_SYFT_REASON.to_owned());
             continue;
         }
-        answered.insert(at);
         let failed = |why: &dyn std::fmt::Display| format!("{SQLITE_RPM_REASON} ({why})");
+        // One past the cap keeps Syft's own unknown at its path, as an unanswered database.
+        if answered.len() >= MAX_SQLITE_RPM_DATABASES {
+            read.reason(failed(&format_args!(
+                "more SQLite RPM databases than the {MAX_SQLITE_RPM_DATABASES} read in one tree"
+            )));
+            continue;
+        }
+        answered.insert(at);
         if let Some(why) = sidecar_in_use(map, &file.path) {
             read.reason(failed(&why));
             continue;
@@ -199,8 +213,6 @@ pub fn read_rpm_databases(tree_root: &Path, map: &FileMap, prefix: &[u8], doc: &
             file: &handle,
             size,
         };
-        // A resolver, its cache and its work budget, for this database alone.
-        let mut resolver = Resolver::new(&map.files, prefix);
         // What its packages may keep while they are read: what the document has left, or
         // the per-database cap, whichever is smaller.
         let kept = doc.retained_left.bytes.min(rpmdb::MAX_DATABASE_KEPT_BYTES);
