@@ -31,7 +31,13 @@
 //!   `RLIMIT_STACK` pinned (soft = hard, finite), `RLIMIT_CORE` = 0, a deadline, and caps on
 //!   the total bytes and entries in the writable directories. A watcher polls the storage caps
 //!   and the resident memory of the child's process group (a backstop behind `RLIMIT_DATA`,
-//!   see [Limits](#limits)) and kills the child at any of them.
+//!   see [Limits](#limits)) and kills the child at any of them. `RLIMIT_CPU`, set from the
+//!   deadline, is a backstop the kernel enforces on its own.
+//! - **Lifetime:** the child gets `SIGKILL` when the thread that started it exits
+//!   (`PR_SET_PDEATHSIG`), so Karst interrupted or killed takes the child with it, rather than
+//!   leaving it running with nothing enforcing the deadline and caps. Only the child itself:
+//!   a process it forks does not inherit the signal, and outlives Karst still contained
+//!   (Landlock, seccomp and its own resource limits) but no longer supervised.
 //! - **Environment:** exactly [`Invocation::env`]. If it has no `HOME`, the runner adds `HOME`
 //!   set to [`DEFAULT_HOME`], a path that does not exist. No `PATH` is
 //!   added: the program is an absolute path.
@@ -121,7 +127,10 @@
 //!    and memory shared between processes (copy-on-write pages after `fork`) is counted once
 //!    per process. Both overcount, which fails closed.
 //!
-//! Every limit other than `RLIMIT_DATA` is reported as [`Ending::Limit`].
+//! Every limit other than `RLIMIT_DATA` and `RLIMIT_CPU` is reported as [`Ending::Limit`].
+//! `RLIMIT_CPU` is a backstop for a child with no supervisor, set well above what the deadline
+//! allows; if it ever ends a supervised run (an inherited hard limit below it, which it is
+//! clamped to), the run ends `Signalled(SIGKILL)`.
 //!
 //! The storage caps are checked every 200 ms and once more after the child exits, so between
 //! checks the child can write at most what its disk can take in that time, each file capped by
@@ -735,6 +744,10 @@ fn stderr_reader(mut pipe: std::process::ChildStderr, bound: usize) -> io::Resul
 
 /// Starts `invocation` contained. See the crate documentation for what that means and how
 /// each consumer fills in the invocation.
+///
+/// The child is killed when the thread that called this exits (`PR_SET_PDEATHSIG`, which the
+/// kernel ties to the forking thread), so it never outlives Karst. Call it from a thread that
+/// lives at least as long as the child is needed: typically the one that waits for it.
 pub fn spawn(invocation: &Invocation) -> Result<Contained, Error> {
     sys::seccomp_available().map_err(|e| Error::Unavailable(format!("seccomp: {e}")))?;
     let grants = grants(invocation)?;
@@ -768,11 +781,14 @@ pub fn spawn(invocation: &Invocation) -> Result<Contained, Error> {
         command.env("HOME", DEFAULT_HOME);
     }
     let strict = sys::is_root();
+    let parent = std::process::id();
     let mut ruleset = Some(ruleset);
     sys::pre_exec(&mut command, move || {
         // Capabilities first: after this, not even root can raise the limits set next.
         sys::drop_capabilities(strict)?;
         sys::set_limits(&limits)?;
+        // Before seccomp, which denies prctl: the child dies with the thread that spawned it.
+        sys::die_with_parent(parent)?;
         let ruleset = ruleset
             .take()
             .ok_or_else(|| io::Error::from_raw_os_error(libc::EINVAL))?;
@@ -927,8 +943,28 @@ fn raw_limits(invocation: &Invocation) -> Result<sys::RawLimits, Error> {
             .min(hard(libc::RLIMIT_NOFILE, "RLIMIT_NOFILE")?),
         data: requested.memory_bytes,
         stack: stack_limit(soft_stack, hard_stack),
+        cpu_seconds: cpu_limit(invocation.deadline, cpus())
+            .min(hard(libc::RLIMIT_CPU, "RLIMIT_CPU")?),
     })
 }
+
+/// The CPUs this process may run on, at least 1.
+fn cpus() -> u64 {
+    std::thread::available_parallelism().map_or(1, |n| n.get() as u64)
+}
+
+/// The child's RLIMIT_CPU: the deadline, in whole seconds, on every CPU at once, plus
+/// [`CPU_SLACK`]: never reached while the supervisor's deadline holds, it ends a child the
+/// supervisor can no longer stop. The caller keeps it within the inherited hard limit.
+fn cpu_limit(deadline: Duration, cpus: u64) -> u64 {
+    let seconds = deadline
+        .as_secs()
+        .saturating_add(u64::from(deadline.subsec_nanos() > 0));
+    seconds.saturating_mul(cpus).saturating_add(CPU_SLACK)
+}
+
+/// CPU seconds above [`cpu_limit`]'s product: room for a deadline of a few seconds.
+const CPU_SLACK: u64 = 60;
 
 /// The child's RLIMIT_STACK, soft and hard alike: the inherited soft limit (glibc also sizes
 /// thread stacks from it, and those count toward RLIMIT_DATA), or [`DEFAULT_STACK`] when that
@@ -971,6 +1007,15 @@ mod tests {
             }
         }
         Ok(())
+    }
+
+    #[test]
+    fn the_cpu_limit_covers_the_deadline_on_every_cpu() {
+        // Whole seconds, rounded up, times the CPUs, plus the slack.
+        assert_eq!(cpu_limit(Duration::from_secs(600), 4), 2400 + CPU_SLACK);
+        assert_eq!(cpu_limit(Duration::from_millis(1500), 2), 4 + CPU_SLACK);
+        assert_eq!(cpu_limit(Duration::ZERO, 8), CPU_SLACK);
+        assert_eq!(cpu_limit(Duration::MAX, 8), u64::MAX);
     }
 
     #[test]

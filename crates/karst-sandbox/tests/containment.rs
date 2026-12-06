@@ -738,6 +738,14 @@ mod probe {
                 n => Err(format!("RLIMIT_CORE {n}")),
             },
         );
+        // A backstop that needs no live runner: the kernel ends the child itself.
+        report.check(
+            "cpu_time_capped",
+            match rlimit(libc::RLIMIT_CPU) {
+                libc::RLIM_INFINITY => Err("RLIMIT_CPU unlimited".to_owned()),
+                _ => Ok(()),
+            },
+        );
         report.check("memory_cap", {
             let mut small: Vec<u8> = Vec::new();
             let mut large: Vec<u8> = Vec::new();
@@ -1181,6 +1189,7 @@ mod parent {
         "shared_anonymous_mmap",
         "signal_outside",
         "core_dumps_off",
+        "cpu_time_capped",
         "memory_cap",
     ];
 
@@ -1316,6 +1325,26 @@ mod parent {
         }
         if started.elapsed() > Duration::from_secs(10) {
             return Err("took too long to stop".to_owned());
+        }
+        Ok(())
+    }
+
+    /// The child dies with the thread that started it (`PR_SET_PDEATHSIG`), so it never
+    /// outlives a Karst that was killed or interrupted, with no supervisor left to enforce the
+    /// deadline and caps.
+    fn dies_with_its_spawner(fixture: &mut Fixture) -> Check {
+        let invocation = fixture.invocation("sleep", &fixture.input);
+        let started = Instant::now();
+        let mut contained = std::thread::spawn(move || karst_sandbox::spawn(&invocation))
+            .join()
+            .map_err(|_| "the spawning thread panicked")?
+            .map_err(fail)?;
+        let outcome = contained.process.wait().map_err(fail)?;
+        if outcome.ending != Ending::Signalled(libc::SIGKILL) {
+            return Err(format!("ended {:?}", outcome.ending));
+        }
+        if started.elapsed() > Duration::from_secs(30) {
+            return Err("outlived its spawner".to_owned());
         }
         Ok(())
     }
@@ -1647,10 +1676,11 @@ mod parent {
             max_files: 1000,
             open_files: 1024,
         };
-        let tests: [(&str, &TestFn); 17] = [
+        let tests: [(&str, &TestFn); 18] = [
             ("escape", &escape),
             ("readonly", &readonly),
             ("deadline", &deadline),
+            ("dies_with_its_spawner", &dies_with_its_spawner),
             ("stream_and_kill", &stream_and_kill),
             ("exit_code", &exit_code),
             ("capabilities", &capabilities),

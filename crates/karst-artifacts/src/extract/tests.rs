@@ -728,6 +728,29 @@ fn whiteouts_and_opaque_directories_apply_to_lower_layers_only() -> TestResult {
 }
 
 #[test]
+fn repeated_whiteouts_stop_at_the_whiteout_work_cap() -> TestResult {
+    // A whiteout walks every node under its directory, and skips (never removes) the ones its
+    // own layer wrote: a layer of files followed by as many opaque whiteouts of the root walks
+    // files x whiteouts nodes, quadratic in a few megabytes of tar. The walk is capped.
+    let cache = cache("whiteout-work")?;
+    let lower = Tar::default().file("old", b"1").finish();
+    let mut upper = Tar::default();
+    for i in 0..3000 {
+        upper = upper.file(&format!("f{i}"), b"");
+    }
+    for _ in 0..3000 {
+        upper = upper.file(".wh..wh..opq", b"");
+    }
+    let limits = Limits {
+        max_files: 10_000,
+        ..Limits::IMAGE
+    };
+    let ex = image(&cache, "whiteout-work", &[lower, upper.finish()], &limits)?;
+    assert!(reason(&ex).contains("whiteout work cap"), "{}", reason(&ex));
+    Ok(())
+}
+
+#[test]
 fn a_later_layer_overwrites_the_package_database() -> TestResult {
     let cache = cache("dpkg")?;
     let lower = Tar::default()
@@ -1465,10 +1488,10 @@ fn a_composition_replays_directories() -> TestResult {
 #[test]
 fn a_link_too_long_once_rewritten_is_not_created() -> TestResult {
     let cache = cache("long-rewrite")?;
-    // The link sits 1,000 directories deep and points at an absolute path 2,100 bytes long:
-    // rewritten, its target climbs 1,000 levels (3,000 bytes) before descending.
-    let deep = vec!["a"; 1000].join("/");
-    let target = format!("/{}", vec!["b"; 1050].join("/"));
+    // The link sits 250 directories deep (within the depth cap) and points at an absolute path
+    // of 3,998 bytes: rewritten, its target climbs 250 levels (750 bytes) before descending.
+    let deep = vec!["a"; 250].join("/");
+    let target = format!("/{}", vec!["b"; 1999].join("/"));
     let mut tar = Tar::default();
     tar.pax_entry(&format!("{deep}/link"), b'2', &target);
     let ex = image(&cache, "long-rewrite", &[tar.finish()], &Limits::IMAGE)?;

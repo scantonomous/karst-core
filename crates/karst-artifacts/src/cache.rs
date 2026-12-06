@@ -238,12 +238,17 @@ pub struct Cleared {
     pub catalog: u64,
     /// Files with names Karst never gives, left in place.
     pub left: Vec<PathBuf>,
+    /// Karst's own entries that could not be removed. The purge goes on past each one and then
+    /// fails with the first one's error.
+    pub failed: Vec<PathBuf>,
 }
 
-/// A purge that stopped part way: what it had removed, and why it stopped.
+/// A purge that stopped part way or left something of Karst's behind: what it had removed,
+/// what it could not remove, and the first error.
 #[derive(Debug)]
 pub struct PurgeError {
-    pub cleared: Cleared,
+    /// Boxed: its lists would make every `Result` carrying this error large.
+    pub cleared: Box<Cleared>,
     pub error: CacheError,
 }
 
@@ -251,9 +256,13 @@ impl fmt::Display for PurgeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "{} (after removing {} blob(s) and {} extracted tree(s))",
+            "{} (after removing {} blob(s) and {} extracted tree(s)",
             self.error, self.cleared.blobs, self.cleared.extracted
-        )
+        )?;
+        match self.cleared.failed.len() {
+            0 => write!(f, ")"),
+            n => write!(f, "; {n} of Karst's entries could not be removed)"),
+        }
     }
 }
 
@@ -271,7 +280,7 @@ pub fn purge(root: &Path) -> Result<Cleared, PurgeError> {
         Ok(lock) => lock,
         Err(error) => {
             return Err(PurgeError {
-                cleared: Cleared::default(),
+                cleared: Box::default(),
                 error,
             });
         }
@@ -298,7 +307,12 @@ pub fn purge_held(root: &Path, _lock: Option<&CacheLock>) -> Result<Cleared, Pur
     match check_purgeable(root) {
         Ok(true) => {}
         Ok(false) => return Ok(cleared),
-        Err(error) => return Err(PurgeError { cleared, error }),
+        Err(error) => {
+            return Err(PurgeError {
+                cleared: Box::new(cleared),
+                error,
+            });
+        }
     }
     clear(root)
 }
@@ -314,7 +328,10 @@ fn clear(root: &Path) -> Result<Cleared, PurgeError> {
     // lead anywhere, so the whole purge is refused.
     for dir in [&blobs, &sha256, &extracted, &catalog] {
         if let Err(error) = existing_dir(dir) {
-            return Err(PurgeError { cleared, error });
+            return Err(PurgeError {
+                cleared: Box::new(cleared),
+                error,
+            });
         }
     }
     #[derive(Clone, Copy, PartialEq, Eq)]
@@ -323,6 +340,7 @@ fn clear(root: &Path) -> Result<Cleared, PurgeError> {
         Trees,
         CatalogWork,
     }
+    let mut first_failure = None;
     for (dir, holds) in [
         (&sha256, Holds::Blobs),
         (&extracted, Holds::Trees),
@@ -333,7 +351,10 @@ fn clear(root: &Path) -> Result<Cleared, PurgeError> {
             Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
             Err(e) => {
                 let error = io_error("read", dir)(e);
-                return Err(PurgeError { cleared, error });
+                return Err(PurgeError {
+                    cleared: Box::new(cleared),
+                    error,
+                });
             }
         };
         for entry in entries {
@@ -341,7 +362,10 @@ fn clear(root: &Path) -> Result<Cleared, PurgeError> {
                 Ok(entry) => entry,
                 Err(e) => {
                     let error = io_error("read", dir)(e);
-                    return Err(PurgeError { cleared, error });
+                    return Err(PurgeError {
+                        cleared: Box::new(cleared),
+                        error,
+                    });
                 }
             };
             let path = entry.path();
@@ -351,7 +375,10 @@ fn clear(root: &Path) -> Result<Cleared, PurgeError> {
                 Ok(meta) => meta.file_type(),
                 Err(e) => {
                     let error = io_error("read", &path)(e);
-                    return Err(PurgeError { cleared, error });
+                    return Err(PurgeError {
+                        cleared: Box::new(cleared),
+                        error,
+                    });
                 }
             };
             let shaped = match holds {
@@ -374,9 +401,11 @@ fn clear(root: &Path) -> Result<Cleared, PurgeError> {
             };
             match removed {
                 None => cleared.left.push(path),
+                // One entry Karst can't remove (a tree too deep for the open-file limit, say)
+                // must not keep the rest on disk: note it and go on.
                 Some(Err(e)) => {
-                    let error = io_error("remove", &path)(e);
-                    return Err(PurgeError { cleared, error });
+                    first_failure.get_or_insert_with(|| io_error("remove", &path)(e));
+                    cleared.failed.push(path);
                 }
                 Some(Ok(())) => {
                     let counted = !kind.is_symlink() && !name.starts_with(TEMP_PREFIX);
@@ -395,7 +424,14 @@ fn clear(root: &Path) -> Result<Cleared, PurgeError> {
         let _ = fs::remove_dir(dir);
     }
     cleared.left.sort();
-    Ok(cleared)
+    cleared.failed.sort();
+    match first_failure {
+        Some(error) => Err(PurgeError {
+            cleared: Box::new(cleared),
+            error,
+        }),
+        None => Ok(cleared),
+    }
 }
 
 /// `Ok` if `dir` is missing or a real directory; an error if it is a symlink or anything else.
@@ -918,6 +954,39 @@ mod tests {
     }
 
     #[test]
+    fn purge_goes_on_past_an_entry_it_cannot_remove() -> TestResult {
+        use std::os::unix::fs::PermissionsExt;
+        let root = temp_root("purge-stuck")?;
+        let cache = BlobCache::new(&root)?;
+        put(&cache, Sha256Digest::of(b"one"), b"one")?;
+        let extracted = root.join("extracted");
+        let stuck = extracted.join(Sha256Digest::of(b"one").hex());
+        let other = extracted.join(Sha256Digest::of(b"two").hex());
+        let locked = stuck.join("locked");
+        fs::create_dir_all(&locked)?;
+        fs::write(locked.join("file"), b"x")?;
+        fs::create_dir_all(other.join("opt"))?;
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o500))?;
+        if fs::write(locked.join("probe"), b"").is_ok() {
+            // Root (CI's container) writes into a read-only directory anyway, and removes
+            // from it too: nothing here can fail to be removed.
+            fs::set_permissions(&locked, fs::Permissions::from_mode(0o700))?;
+            return Ok(());
+        }
+        let result = purge(&root);
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o700))?;
+        let Err(error) = result else {
+            return Err("a tree that could not be removed must fail the purge".into());
+        };
+        // Everything else went, and the stuck tree is named.
+        assert_eq!((error.cleared.blobs, error.cleared.extracted), (1, 1));
+        assert_eq!(error.cleared.failed, std::slice::from_ref(&stuck));
+        assert!(!other.exists());
+        assert!(stuck.exists());
+        Ok(())
+    }
+
+    #[test]
     fn purge_clears_the_catalogs_work_directories() -> TestResult {
         let root = temp_root("purge-catalog")?;
         let _cache = BlobCache::new(&root)?;
@@ -966,7 +1035,7 @@ mod tests {
             Err(PurgeError {
                 error: CacheError::NotADirectory { .. },
                 cleared,
-            }) => assert_eq!(cleared, Cleared::default()),
+            }) => assert_eq!(*cleared, Cleared::default()),
             other => return Err(format!("expected a refusal, got {other:?}").into()),
         }
         assert!(blob.exists() && outside.join("keep.txt").exists());
@@ -993,7 +1062,7 @@ mod tests {
             Err(PurgeError {
                 error: CacheError::Unmarked { .. },
                 cleared,
-            }) => assert_eq!(cleared, Cleared::default()),
+            }) => assert_eq!(*cleared, Cleared::default()),
             other => return Err(format!("expected a refusal, got {other:?}").into()),
         }
         assert!(blob.exists(), "nothing deleted");
@@ -1055,7 +1124,7 @@ mod tests {
             Err(PurgeError {
                 error: CacheError::NotADirectory { .. },
                 cleared,
-            }) => assert_eq!(cleared, Cleared::default()),
+            }) => assert_eq!(*cleared, Cleared::default()),
             other => return Err(format!("expected a refusal, got {other:?}").into()),
         }
         assert!(

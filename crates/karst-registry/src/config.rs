@@ -710,9 +710,10 @@ const REMOTE: &str = REMOTE_MARK;
 /// signature, a token in the path). The authority is the text after `scheme://` up to the
 /// first `/`, `?` or `#`; user information is stripped within it only, up to its last `@`.
 /// What is left must be a plain host (letters, digits, `.`, `-`, `_`, or a bracketed IPv6
-/// address) with an optional numeric port; otherwise, as when an unencoded `/`, `?` or `#` in
-/// a password cuts the authority short, the source is [`REMOTE`]. No path, query or fragment
-/// text is ever kept. A remote source is never a hint, so nothing a consumer
+/// address) with an optional port from 1 to 65535; otherwise the source is [`REMOTE`]. So is a
+/// URL with an `@` after the authority: an unencoded `/`, `?` or `#` in the user information
+/// may have cut the authority short, leaving part of the secret looking like a host. No path,
+/// query or fragment text is ever kept. A remote source is never a hint, so nothing a consumer
 /// needs is lost. Anything without `://` is kept as written.
 fn remote(source: &str) -> String {
     let Some((scheme, rest)) = source.split_once("://") else {
@@ -723,10 +724,14 @@ fn remote(source: &str) -> String {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'));
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let cut_short = rest
+        .get(authority.len()..)
+        .unwrap_or_default()
+        .contains('@');
     let host_port = authority
         .rsplit_once('@')
         .map_or(authority, |(_, after)| after);
-    if scheme_ok && is_host_port(host_port) {
+    if scheme_ok && !cut_short && is_host_port(host_port) {
         format!("{scheme}://{host_port}")
     } else {
         REMOTE.to_owned()
@@ -734,7 +739,7 @@ fn remote(source: &str) -> String {
 }
 
 /// `host` or `host:port`: a name of letters, digits, `.`, `-` and `_`, or a bracketed IPv6
-/// address, and a port of digits.
+/// address, and a port from 1 to 65535.
 fn is_host_port(text: &str) -> bool {
     let (host_ok, port) = if let Some(rest) = text.strip_prefix('[') {
         let Some((inner, after)) = rest.split_once(']') else {
@@ -760,8 +765,9 @@ fn is_host_port(text: &str) -> bool {
         (ok, port)
     };
     host_ok
-        && port
-            .is_none_or(|p| !p.is_empty() && p.len() <= 5 && p.chars().all(|c| c.is_ascii_digit()))
+        && port.is_none_or(|p| {
+            p.chars().all(|c| c.is_ascii_digit()) && p.parse::<u16>().is_ok_and(|p| p != 0)
+        })
 }
 
 #[cfg(test)]
@@ -1284,20 +1290,18 @@ mod tests {
             ("https://h/t/SECRET/x.tgz", "https://h"),
             ("https://u:p@ss@host:8443/x.tgz", "https://host:8443"),
             ("https://[2001:db8::1]:443/x", "https://[2001:db8::1]:443"),
-            // An `@` in the path, query or fragment is not user information.
+            // An `@` after the authority can't be told from user info whose unencoded `/`,
+            // `?` or `#` cut the authority short, leaving part of the secret looking like a
+            // host (or a numeric password like a port): refused either way.
             (
                 "https://downloads.example/private/@SECRET/archive.tgz",
-                "https://downloads.example",
+                REMOTE,
             ),
-            (
-                "https://downloads.example/a.tgz?t=x@SECRET",
-                "https://downloads.example",
-            ),
-            (
-                "https://downloads.example/a.tgz#x@SECRET",
-                "https://downloads.example",
-            ),
-            // An unencoded `/`, `?` or `#` in a password cuts the authority short: refused.
+            ("https://downloads.example/a.tgz?t=x@SECRET", REMOTE),
+            ("https://downloads.example/a.tgz#x@SECRET", REMOTE),
+            ("https://SECRETa/SECRETb@hooks.example/x", REMOTE),
+            ("https://SECRET:12345/SECRETb@host/x", REMOTE),
+            ("https://SECRET?b@host/x", REMOTE),
             ("https://u:pa/ss@host/x.tgz", REMOTE),
             ("https://u:pa?ss@host/x.tgz", REMOTE),
             ("https://u:pa#ss@host/x.tgz", REMOTE),
