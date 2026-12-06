@@ -94,7 +94,7 @@ pub use zip::{
 
 /// Bumped whenever extraction would produce a different map from the same input: a cached map
 /// from another version is extracted again.
-const FORMAT: &str = "karst-extracted 4";
+const FORMAT: &str = "karst-extracted 5";
 const MAP: &str = "map";
 const ROOT: &str = "root";
 
@@ -1011,7 +1011,7 @@ fn load(
 // Lines of space-separated fields; every byte string is hex, so nothing an archive names can
 // break a line:
 //
-//   karst-extracted 4
+//   karst-extracted 5
 //   kind <zip|image|lambda>
 //   limits <max_total_bytes> <max_files> <max_file_bytes> <max_path_bytes>
 //   input <sha256 hex> <present|missing>        one per input, in order
