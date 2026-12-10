@@ -1,16 +1,17 @@
 //! Running Karst's Syft build, contained.
 //!
 //! [`SyftBinary::locate`] finds `karst-syft` (the `KARST_SYFT` variable, else beside the running
-//! executable) and pins it to the SHA-256 committed in `karst-syft.sha256` at this crate's root,
-//! compiled in. [`Cataloger::new`] copies it once into a fresh `0700` directory of its own under
-//! the work root, hashing the bytes as they are copied, and refuses a copy whose SHA-256 isn't the
-//! pinned one. Every run spawns that copy, after checking that its size, mtime, inode and device
-//! are still what they were when it was hashed (a change refuses the run). So what runs is what was
-//! hashed: the copy's directory is writable only by this user, and no sandboxed child can write it.
-//! Another process of the same user could still replace it between the check and the `exec`; that
-//! user can already run anything as the operator, so it is out of scope. [`Cataloger::catalog`]
-//! runs one tree at a time per `Cataloger` (a lock), so free-space caps never overlap, through
-//! `karst_sandbox::spawn`:
+//! executable) and pins it to the SHA-256 committed at this crate's root for the target Karst is
+//! compiled for, compiled in: `karst-syft.sha256` on aarch64, `karst-syft-amd64.sha256` on x86_64
+//! (each architecture has its own Syft build). [`Cataloger::new`] copies it once into a fresh
+//! `0700` directory of its own under the work root, hashing the bytes as they are copied, and
+//! refuses a copy whose SHA-256 isn't the pinned one. Every run spawns that copy, after checking
+//! that its size, mtime, inode and device are still what they were when it was hashed (a change
+//! refuses the run). So what runs is what was hashed: the copy's directory is writable only by this
+//! user, and no sandboxed child can write it. Another process of the same user could still replace
+//! it between the check and the `exec`; that user can already run anything as the operator, so it
+//! is out of scope. [`Cataloger::catalog`] runs one tree at a time per `Cataloger` (a lock), so
+//! free-space caps never overlap, through `karst_sandbox::spawn`:
 //!
 //! - `karst-syft image|directory <tree root> <out>/sbom.json`;
 //! - read: the tree root; write: a fresh output and scratch directory (`0700`, under
@@ -57,8 +58,17 @@ use super::syftjson::{self, MAX_INPUT_BYTES, SyftDoc, SyftJsonError};
 pub const SYFT_VARIABLE: &str = "KARST_SYFT";
 /// Its file name beside the running executable.
 pub const SYFT_FILE_NAME: &str = "karst-syft";
-/// `karst-syft.sha256` as committed at this crate's root (the build checks the same file).
+/// The pin for the target this is compiled for, as committed at this crate's root (Karst's
+/// `syft/build.sh --pin` checks the same file): linux/arm64's `karst-syft.sha256` or linux/amd64's
+/// `karst-syft-amd64.sha256` (`syft/build.sh --arch amd64`). A target without a pin of its own
+/// fails to compile rather than run a Syft built for another architecture (karst-sandbox refuses
+/// the same targets).
+#[cfg(target_arch = "aarch64")]
 const PINNED_SHA256_FILE: &str = include_str!("../../karst-syft.sha256");
+#[cfg(target_arch = "x86_64")]
+const PINNED_SHA256_FILE: &str = include_str!("../../karst-syft-amd64.sha256");
+#[cfg(not(any(target_arch = "aarch64", target_arch = "x86_64")))]
+compile_error!("karst-artifacts pins karst-syft for aarch64 and x86_64 only");
 
 /// How long an image may take.
 pub const IMAGE_DEADLINE: Duration = Duration::from_secs(15 * 60);
@@ -292,7 +302,8 @@ impl SyftBinary {
     }
 }
 
-/// The SHA-256 compiled in from `karst-syft.sha256`.
+/// The SHA-256 compiled in for this target: `karst-syft.sha256` on aarch64,
+/// `karst-syft-amd64.sha256` on x86_64.
 pub fn pinned_sha256() -> Result<[u8; 32], Failure> {
     parse_sha256_file(PINNED_SHA256_FILE).ok_or(Failure::BadPin)
 }
@@ -751,6 +762,23 @@ mod tests {
     #[test]
     fn the_committed_pin_parses() {
         assert!(pinned_sha256().is_ok());
+    }
+
+    #[test]
+    fn each_architecture_has_its_own_pin_and_this_target_uses_its_own() {
+        let arm64 = parse_sha256_file(include_str!("../../karst-syft.sha256"));
+        let amd64 = parse_sha256_file(include_str!("../../karst-syft-amd64.sha256"));
+        assert!(arm64.is_some(), "the arm64 pin parses");
+        assert!(amd64.is_some(), "the amd64 pin parses");
+        // Two builds of one source for two targets: the same hash would mean one file was
+        // copied over the other.
+        assert_ne!(arm64, amd64);
+        let own = if cfg!(target_arch = "aarch64") {
+            arm64
+        } else {
+            amd64
+        };
+        assert_eq!(pinned_sha256().ok(), own);
     }
 
     #[test]
