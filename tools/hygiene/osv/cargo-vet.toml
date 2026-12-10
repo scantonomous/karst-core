@@ -63,3 +63,18 @@ reason = "url 2.5.4 in cargo-vet's lock only (via cargo-util-schemas): Url::orig
 id = "RUSTSEC-2024-0320"
 effectiveUntil = 2027-03-03
 reason = "yaml-rust: unmaintained notice, no defect; reached only through insta, a dev-dependency."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0649"
+effectiveUntil = 2027-03-03
+reason = "serde_json 1.0.140: RawValue deserialized from a Map skips validation. The gate's `cargo vet --locked` parses only committed files and cargo metadata's output, never untrusted JSON."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0650"
+effectiveUntil = 2027-03-03
+reason = "serde_json 1.0.140: a crafted RawValue input can overflow the stack (denial of service). Same as above: the gate's cargo-vet reads only committed files and cargo metadata's output."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0659"
+effectiveUntil = 2027-03-03
+reason = "serde_json 1.0.140: a bool map key with a non-ASCII first character gives a non-UTF-8 error message. Same as above: the gate's cargo-vet reads only committed files and cargo metadata's output."
