@@ -1,4 +1,4 @@
-//! syft-json captured from real karst-syft runs (2026-11-16, the build pinned in
+//! syft-json captured from real karst-syft runs (2026-11-16, the linux/arm64 build pinned in
 //! this crate's `karst-syft.sha256`) on the synthetic fixture trees under `tests/fixtures/roots/`,
 //! with the local paths in `source` and the Maven configuration replaced. Each is parsed,
 //! mapped onto a map of the same tree, run through the detectors and the artifact contract's
