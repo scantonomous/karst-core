@@ -261,8 +261,9 @@ impl Scheme {
     /// then reports "cannot compare".
     ///
     /// Only Alpine needs `distro`: apk-tools 2 (Alpine before 3.23) and apk-tools 3 order some
-    /// versions differently, so an apk package needs `ID=alpine` and a numeric `VERSION_ID`
-    /// (`3.22`, `3.22.2`); any other distro, or none, is `None`. dpkg, rpm and the language
+    /// versions differently, so an apk package needs `ID=alpine` and a release's `VERSION_ID`
+    /// (`3.22`, `3.22.2`, or a release candidate `3.22.0_rc1`; see [`alpine_release`]); any
+    /// other distro, or none, is `None`. dpkg, rpm and the language
     /// ecosystems have one comparator wherever they run, so `distro` does not change them.
     pub fn for_ecosystem(ecosystem: &Ecosystem, distro: Option<Distro<'_>>) -> Option<Self> {
         match ecosystem {
@@ -297,24 +298,32 @@ impl Scheme {
     }
 }
 
-/// An Alpine `VERSION_ID` as (major, minor): `3.22` or `3.22.2`, digits only. Anything else
-/// (an edge snapshot such as `3.23.0_alpha20250108`) is `None`.
-fn alpine_release(version_id: &str) -> Option<(u32, u32)> {
-    let mut parts = version_id.split('.');
-    let mut number = || -> Option<u32> {
-        let p = parts.next()?;
-        if p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit()) {
+/// An Alpine `VERSION_ID` as (major, minor): `3.22` or `3.22.2`, or a release candidate
+/// `3.22.0_rc1`, mapped to the release it is a candidate for. Each part is digits, at most 4,
+/// as every release Karst reads. Anything else (an edge snapshot such as
+/// `3.23.0_alpha20250108`, which belongs to no release) is `None`.
+pub fn alpine_release(version_id: &str) -> Option<(u32, u32)> {
+    let number = |s: &str| -> Option<u32> {
+        if s.is_empty() || s.len() > 4 || !s.bytes().all(|b| b.is_ascii_digit()) {
             return None;
         }
-        p.parse().ok()
+        s.parse().ok()
     };
-    let release = (number()?, number()?);
-    match parts.next() {
-        None => Some(release),
-        Some(patch) if !patch.is_empty() && patch.bytes().all(|b| b.is_ascii_digit()) => {
-            parts.next().is_none().then_some(release)
+    let (release, candidate) = match version_id.split_once("_rc") {
+        Some((release, n)) => {
+            number(n)?;
+            (release, true)
         }
-        Some(_) => None,
+        None => (version_id, false),
+    };
+    let parts: Vec<&str> = release.split('.').collect();
+    match parts.as_slice() {
+        [x, y] if !candidate => Some((number(x)?, number(y)?)),
+        [x, y, patch] if !candidate || *patch == "0" => {
+            number(patch)?;
+            Some((number(x)?, number(y)?))
+        }
+        _ => None,
     }
 }
 

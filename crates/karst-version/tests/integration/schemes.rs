@@ -67,8 +67,8 @@ fn expected_names() -> [&'static str; 14] {
     ]
 }
 
-/// apk-tools 3 arrived with Alpine 3.23; anything that isn't a numeric Alpine release is
-/// "cannot compare".
+/// apk-tools 3 arrived with Alpine 3.23; anything that isn't a numeric Alpine release or a
+/// release candidate is "cannot compare".
 #[test]
 fn apk_scheme_follows_the_alpine_release() {
     let apk = |id, version_id| {
@@ -85,9 +85,19 @@ fn apk_scheme_follows_the_alpine_release() {
     assert_eq!(apk("alpine", "3.23"), Some(Scheme::Apk3));
     assert_eq!(apk("alpine", "3.23.0"), Some(Scheme::Apk3));
     assert_eq!(apk("alpine", "4.0"), Some(Scheme::Apk3));
+    // A release candidate compares like its release.
+    assert_eq!(apk("alpine", "3.22.0_rc1"), Some(Scheme::Apk2));
+    assert_eq!(apk("alpine", "3.25.0_rc12"), Some(Scheme::Apk3));
     for unknown in [
         "3",
         "3.23.0_alpha20250108",
+        "3.25.0_rc",
+        "3.25_rc1",
+        "3.25.0_rc1x",
+        "3.25.0_rc1_rc2",
+        "3.25.0_rc-1",
+        "3.25.1_rc1",
+        "3.12345",
         "edge",
         "",
         "3.x",
