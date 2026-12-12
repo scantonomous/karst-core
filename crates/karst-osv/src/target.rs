@@ -452,15 +452,11 @@ fn ubuntu(release: &str) -> Option<String> {
     (two(year) && two(month)).then(|| release.to_owned())
 }
 
-/// An Alpine release `X.Y` from a `VERSION_ID` of `X.Y` or `X.Y.Z`, digits only. An edge
-/// snapshot (`3.23.0_alpha20250108`) has none.
+/// An Alpine release `X.Y` from a `VERSION_ID`, as the apk comparator reads it (see
+/// [`karst_version::alpine_release`]): a release or a release candidate. An edge snapshot
+/// (`3.23.0_alpha20250108`) has none.
 fn alpine(version_id: &str) -> Option<String> {
-    let parts: Vec<&str> = version_id.split('.').collect();
-    let digits = |s: &&str| !s.is_empty() && s.len() <= 4 && s.bytes().all(|b| b.is_ascii_digit());
-    match parts.as_slice() {
-        [x, y] | [x, y, _] if parts.iter().all(digits) => Some(format!("{x}.{y}")),
-        _ => None,
-    }
+    karst_version::alpine_release(version_id).map(|(x, y)| format!("{x}.{y}"))
 }
 
 /// An Amazon Linux release Karst has advisories for: `VERSION_ID` `2` (Amazon Linux 2) or
@@ -615,6 +611,9 @@ mod tests {
             (Ecosystem::Deb, "ubuntu", "22.04", "Ubuntu:22.04"),
             (Ecosystem::Apk, "alpine", "3.20.3", "Alpine:v3.20"),
             (Ecosystem::Apk, "alpine", "3.23", "Alpine:v3.23"),
+            // A release candidate maps to the release it is a candidate for.
+            (Ecosystem::Apk, "alpine", "3.25.0_rc1", "Alpine:v3.25"),
+            (Ecosystem::Apk, "alpine", "3.21.0_rc12", "Alpine:v3.21"),
             (Ecosystem::Rpm, "rhel", "9.4", "Red Hat:enterprise_linux:9"),
             (Ecosystem::Rpm, "rocky", "9.3", "Rocky Linux:9"),
             (Ecosystem::Rpm, "almalinux", "8", "AlmaLinux:8"),
@@ -662,14 +661,24 @@ mod tests {
                 .reason
                 .contains("VERSION_ID")
         );
-        assert!(
-            gap(
-                Ecosystem::Apk,
-                Some(distro("alpine", Some("3.23.0_alpha20250108")))
-            )
-            .reason
-            .contains("VERSION_ID")
-        );
+        for snapshot in [
+            "3.23.0_alpha20250108",
+            // Not a release candidate either: no number, a missing or non-zero patch, a stray
+            // suffix; nor a release past 4 digits.
+            "3.25.0_rc",
+            "3.25_rc1",
+            "3.25.0_rc1x",
+            "3.25.0_rc1_rc2",
+            "3.25.1_rc1",
+            "3.12345",
+        ] {
+            assert!(
+                gap(Ecosystem::Apk, Some(distro("alpine", Some(snapshot))))
+                    .reason
+                    .contains("VERSION_ID"),
+                "{snapshot}"
+            );
+        }
         // A package type its distribution doesn't use.
         assert!(
             gap(Ecosystem::Rpm, Some(distro("debian", Some("12"))))
