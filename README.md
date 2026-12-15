@@ -32,9 +32,9 @@ through a dependency.
 [Syft](https://github.com/anchore/syft) as a contained child process. It verifies the binary's
 SHA-256 against the pin for the target it was compiled for before each run:
 `crates/karst-artifacts/karst-syft.sha256` for linux/arm64 and `karst-syft-amd64.sha256` beside it
-for linux/amd64 (Karst's `syft/build.sh --arch amd64`). Another target doesn't compile. The patched
-build is not yet published here, so cataloging needs a binary built elsewhere. Everything else works
-without it, and the tests that need it are marked `#[ignore]`.
+for linux/amd64. Both are reproducible builds with Go 1.27.5. Another target doesn't compile. The
+patched build is not yet published here, so cataloging needs a binary built elsewhere. Everything
+else works without it, and the tests that need it are marked `#[ignore]`.
 
 ## Using the crates
 
