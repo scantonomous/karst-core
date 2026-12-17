@@ -76,6 +76,17 @@ pub enum Verdict {
     CannotEvaluate { reason: String },
 }
 
+/// What closes the version ranges of one affected entry that contain a version.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Closing {
+    /// No version range contains it. A listed version or a GIT range may still match it.
+    Outside,
+    /// Every range that contains it has a later `fixed` event: one per range, in range order.
+    Fixed(Vec<String>),
+    /// A range that contains it has no later `fixed` event.
+    Unfixed,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Introduced,
@@ -335,6 +346,22 @@ impl Ordered {
             self.text
         ))
     }
+
+    /// The lowest `fixed` event above `v`.
+    fn next_fixed(&self, v: &Version) -> Option<&Version> {
+        // Every event was parsed by `scheme`, so there is an order; `Equal` is never taken.
+        self.events
+            .iter()
+            .filter_map(|(bound, kind)| match (bound, kind) {
+                (Bound::At(x), Kind::Fixed)
+                    if self.scheme.compare(x, v) == Some(Ordering::Greater) =>
+                {
+                    Some(x)
+                }
+                _ => None,
+            })
+            .min_by(|a, b| self.scheme.compare(a, b).unwrap_or(Ordering::Equal))
+    }
 }
 
 impl AffectedRanges {
@@ -472,6 +499,35 @@ impl AffectedRanges {
             Verdict::CannotEvaluate {
                 reason: cannot.join("; "),
             }
+        }
+    }
+
+    /// What closes the version ranges that contain `version`, a version as cataloged. Only a
+    /// range that includes it decidably contains it: one that excludes it or is ambiguous at
+    /// it, a GIT range, a range that can't be evaluated and a version the range's scheme
+    /// can't parse don't. The listed versions play no part. With no scheme there are no
+    /// ranges, so it is `Outside`.
+    pub fn closing(&self, version: &str) -> Closing {
+        let mut fixes = Vec::new();
+        for range in &self.ranges {
+            let Prepared::Ordered(r) = range else {
+                continue;
+            };
+            let Ok(v) = r.scheme.parse(version) else {
+                continue;
+            };
+            if r.includes(&v) != Ok(true) {
+                continue;
+            }
+            match r.next_fixed(&v) {
+                Some(fix) => fixes.push(fix.as_str().to_owned()),
+                None => return Closing::Unfixed,
+            }
+        }
+        if fixes.is_empty() {
+            Closing::Outside
+        } else {
+            Closing::Fixed(fixes)
         }
     }
 }
