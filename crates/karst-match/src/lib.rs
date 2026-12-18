@@ -11,7 +11,9 @@
 //! - `verdict` is `affected`, `not_affected` or `cannot_evaluate`, over the advisory's entries:
 //!   affected when any entry includes the version, else cannot evaluate when any entry can't
 //!   tell. An advisory that the OSV reader refuses, or that keeps no entry for the line's
-//!   ecosystem, can't be evaluated at any version.
+//!   ecosystem, can't be evaluated at any version. An affected version whose ranges' fixes the
+//!   ecosystem's scheme can't put in order can't be evaluated either: `affected` with a `null`
+//!   fix would say that no fix exists.
 //! - `fix`, present only with `affected`, is the version that closes the advisory's ranges that
 //!   contain the version: the highest of their lowest `fixed` events above it. It is `null`
 //!   when such a range has no later `fixed` event, when only a listed version matches, and when
@@ -27,6 +29,9 @@
 //! A fix-only ecosystem (Amazon Linux) is refused as an error: its advisories never say what is
 //! not affected, so its versions can't be evaluated this way.
 //!
+//! A line that asks for more than [`MAX_ANSWERS`] answers (its versions times its advisories)
+//! is refused as an error before any advisory is read, so the output stays bounded.
+//!
 //! An error message never repeats the line's text.
 
 use std::cmp::Ordering;
@@ -41,6 +46,10 @@ use serde_json::Value;
 
 /// The longest input line the program reads, without its newline.
 pub const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
+
+/// The most answers one line may ask for: its versions times its advisories, as the line gives
+/// them, before duplicates are removed.
+pub const MAX_ANSWERS: usize = 1_000_000;
 
 /// The `modified` time every advisory is given: the reader needs one, and matching never reads it.
 const MODIFIED: &str = "1970-01-01T00:00:00Z";
@@ -136,6 +145,9 @@ pub fn match_line(line: &str) -> Result<String, String> {
                 .to_owned(),
         );
     }
+    if !within_answer_cap(input.versions.len(), input.advisories.len()) {
+        return Err("the line asks for more answers than this program gives".to_owned());
+    }
     let scheme = target
         .scheme()
         .ok_or_else(|| "the ecosystem has no version comparator".to_owned())?;
@@ -177,6 +189,13 @@ pub fn match_line(line: &str) -> Result<String, String> {
         versions,
     };
     serde_json::to_string(&output).map_err(|_| "the result could not be written as JSON".to_owned())
+}
+
+/// Whether `versions` times `advisories` answers are within [`MAX_ANSWERS`].
+fn within_answer_cap(versions: usize, advisories: usize) -> bool {
+    versions
+        .checked_mul(advisories)
+        .is_some_and(|answers| answers <= MAX_ANSWERS)
 }
 
 /// Why a line is not the expected shape, without repeating any of it: serde_json's own message
@@ -747,6 +766,41 @@ mod tests {
         assert!(!message.contains("9.8.7"), "{message}");
         // A distribution table that says what is not affected is evaluated.
         assert!(match_line(&input("Debian:12")).is_ok());
+    }
+
+    #[test]
+    fn answer_cap_boundary() {
+        assert_eq!(MAX_ANSWERS, 1_000_000);
+        assert!(within_answer_cap(1_000, 1_000));
+        assert!(!within_answer_cap(1_001, 1_000));
+        assert!(!within_answer_cap(usize::MAX, 2));
+    }
+
+    #[test]
+    fn too_many_answers_is_refused() {
+        let versions: Vec<String> = (0..1_001).map(|i| format!("1.0.{i}")).collect();
+        let advisories: Vec<Value> = (0..1_000)
+            .map(|i| advisory(&format!("A-{i}"), vec![]))
+            .collect();
+        let input = json!({"ecosystem": "npm", "name": "leaky-name", "versions": versions,
+                           "advisories": advisories});
+        let result = match_line(&input.to_string());
+        assert!(result.is_err());
+        let message = result.err().unwrap_or_default();
+        assert!(!message.contains("leaky-name"), "{message}");
+        assert!(!message.contains("1.0."), "{message}");
+    }
+
+    #[test]
+    fn unorderable_fixes_cannot_evaluate() -> TestResult {
+        // PEP 440 can't read the SEMVER range's fix, so the two fixes can't be ordered.
+        let eco = json!({"type": "ECOSYSTEM",
+                         "events": [{"introduced": "0"}, {"fixed": "2.0.0"}]});
+        let sem = semver(&[("introduced", "0"), ("fixed", "3.0.0-foo")]);
+        let q = advisory("Q", vec![entry("PyPI", vec![eco, sem], &[])]);
+        let want = out("PyPI", vec![version("1.0.0", None, vec![cannot("Q")])]);
+        assert_eq!(run(&line("PyPI", &["1.0.0"], vec![q]))?, want);
+        Ok(())
     }
 
     #[test]
