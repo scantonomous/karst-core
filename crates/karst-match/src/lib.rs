@@ -58,8 +58,10 @@ use serde_json::value::RawValue;
 pub const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
 
 /// The most answers one line may ask for: its versions times its advisories, as the line gives
-/// them, before duplicates are removed.
-pub const MAX_ANSWERS: usize = 1_000_000;
+/// them, before duplicates are removed. A line of real advisory data asks for far fewer: the
+/// most-advised packages have a few hundred advisories, and a line carries the versions one
+/// project installs.
+pub const MAX_ANSWERS: usize = 100_000;
 
 /// The `modified` time every advisory is given: the reader needs one, and matching never reads it.
 const MODIFIED: &str = "1970-01-01T00:00:00Z";
@@ -797,16 +799,17 @@ mod tests {
 
     #[test]
     fn answer_cap_boundary() {
-        assert_eq!(MAX_ANSWERS, 1_000_000);
-        assert!(within_answer_cap(1_000, 1_000));
-        assert!(!within_answer_cap(1_001, 1_000));
+        assert_eq!(MAX_ANSWERS, 100_000);
+        assert!(within_answer_cap(1_000, 100));
+        assert!(!within_answer_cap(1_001, 100));
+        assert!(!within_answer_cap(100, 1_001));
         assert!(!within_answer_cap(usize::MAX, 2));
     }
 
     #[test]
     fn too_many_answers_is_refused() {
         let versions: Vec<String> = (0..1_001).map(|i| format!("1.0.{i}")).collect();
-        let advisories: Vec<Value> = (0..1_000)
+        let advisories: Vec<Value> = (0..100)
             .map(|i| advisory(&format!("A-{i}"), vec![]))
             .collect();
         let input = json!({"ecosystem": "npm", "name": "leaky-name", "versions": versions,
@@ -816,6 +819,17 @@ mod tests {
         let message = result.err().unwrap_or_default();
         assert!(!message.contains("leaky-name"), "{message}");
         assert!(!message.contains("1.0."), "{message}");
+    }
+
+    #[test]
+    fn answers_at_the_cap_are_given() {
+        let versions: Vec<String> = (0..1_000).map(|i| format!("1.0.{i}")).collect();
+        let advisories: Vec<Value> = (0..100)
+            .map(|i| advisory(&format!("A-{i}"), vec![]))
+            .collect();
+        let input = json!({"ecosystem": "npm", "name": "leaky-name", "versions": versions,
+                           "advisories": advisories});
+        assert!(match_line(&input.to_string()).is_ok());
     }
 
     #[test]
