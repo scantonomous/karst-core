@@ -545,6 +545,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "karst-match"
+version = "0.1.0"
+dependencies = [
+ "karst-osv",
+ "karst-version",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "karst-osv"
 version = "0.1.0"
 dependencies = [
