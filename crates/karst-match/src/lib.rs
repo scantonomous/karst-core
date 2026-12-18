@@ -20,9 +20,10 @@
 //!   the version's target doesn't clear the advisory.
 //! - `target` is the lowest upgrade that clears every advisory with a fix: it starts at the
 //!   highest fix and rises through the `fixed` events of any range, of any advisory on the line,
-//!   that still contains it. An advisory that the target doesn't clear decidably keeps no fix.
-//!   With no fix left, or when the target is not above the version in the ecosystem's own
-//!   order, there is no target and no fix.
+//!   that still contains it. A range's `fixed` event is not used while the same entry also
+//!   holds the candidate in a range with no later `fixed` event. An advisory that the target
+//!   doesn't clear decidably keeps no fix. With no fix left, or when the target is not above
+//!   the version in the ecosystem's own order, there is no target and no fix.
 //! - `versions` is in ascending order, each version once. Versions the ecosystem's scheme
 //!   can't parse come last, in input order, and can't be evaluated.
 //!
@@ -30,7 +31,12 @@
 //! not affected, so its versions can't be evaluated this way.
 //!
 //! A line that asks for more than [`MAX_ANSWERS`] answers (its versions times its advisories)
-//! is refused as an error before any advisory is read, so the output stays bounded.
+//! is refused as an error before any advisory is read, so the output stays bounded. So is a line
+//! with an advisory id longer than the OSV reader's limit (`karst_vulndb::MAX_ADVISORY_ID_BYTES`),
+//! since each id is repeated once per version.
+//!
+//! The caps bound the program's memory and output, not its running time: a caller that reads
+//! advisories it does not trust runs the program under a timeout.
 //!
 //! An error message never repeats the line's text.
 
@@ -41,8 +47,9 @@ use karst_osv::Target;
 use karst_osv::range::{AffectedRanges, Closing, Verdict};
 use karst_osv::record::{self, Parsed};
 use karst_version::{ParseError, Scheme};
+use karst_vulndb::MAX_ADVISORY_ID_BYTES;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::value::RawValue;
 
 /// The longest input line the program reads, without its newline.
 pub const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
@@ -56,18 +63,21 @@ const MODIFIED: &str = "1970-01-01T00:00:00Z";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct InputLine {
+struct InputLine<'a> {
     ecosystem: String,
     name: String,
     versions: Vec<String>,
-    advisories: Vec<InputAdvisory>,
+    #[serde(borrow)]
+    advisories: Vec<InputAdvisory<'a>>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct InputAdvisory {
+struct InputAdvisory<'a> {
     id: String,
-    affected: Vec<Value>,
+    /// The entries as the line writes them, for the OSV reader to read: never built here.
+    #[serde(borrow)]
+    affected: &'a RawValue,
 }
 
 #[derive(Serialize)]
@@ -91,14 +101,6 @@ struct OutputAdvisory<'a> {
     /// Present only with `affected`: `Some(None)` is written as `null`.
     #[serde(skip_serializing_if = "Option::is_none")]
     fix: Option<Option<String>>,
-}
-
-/// The OSV record an input advisory is read as.
-#[derive(Serialize)]
-struct ReaderRecord<'a> {
-    id: &'a str,
-    modified: &'static str,
-    affected: &'a [Value],
 }
 
 /// One advisory of the line: its id, and its entries for the line's ecosystem, or `None` when
@@ -147,6 +149,23 @@ pub fn match_line(line: &str) -> Result<String, String> {
     }
     if !within_answer_cap(input.versions.len(), input.advisories.len()) {
         return Err("the line asks for more answers than this program gives".to_owned());
+    }
+    if input
+        .advisories
+        .iter()
+        .any(|a| a.id.len() > MAX_ADVISORY_ID_BYTES)
+    {
+        return Err(format!(
+            "an advisory id is longer than {MAX_ADVISORY_ID_BYTES} bytes"
+        ));
+    }
+    // The value's text starts at its first byte, so this tells an array without building it.
+    if !input
+        .advisories
+        .iter()
+        .all(|a| a.affected.get().starts_with('['))
+    {
+        return Err("an advisory's affected is not a list".to_owned());
     }
     let scheme = target
         .scheme()
@@ -211,16 +230,17 @@ fn shape_error(e: &serde_json::Error) -> String {
 
 /// Parses one advisory with the OSV reader, so its size limits apply, keeping only the entries
 /// for `target`.
-fn read_advisory(advisory: InputAdvisory, target: &Target, scheme: Scheme) -> Advisory {
-    let record = ReaderRecord {
-        id: &advisory.id,
-        modified: MODIFIED,
-        affected: &advisory.affected,
-    };
-    let entries = serde_json::to_vec(&record)
+fn read_advisory(advisory: InputAdvisory<'_>, target: &Target, scheme: Scheme) -> Advisory {
+    let entries = serde_json::to_string(&advisory.id)
         .ok()
+        .map(|id| {
+            format!(
+                r#"{{"id":{id},"modified":"{MODIFIED}","affected":{}}}"#,
+                advisory.affected.get()
+            )
+        })
         .and_then(
-            |bytes| match record::parse(&bytes, std::slice::from_ref(target)) {
+            |text| match record::parse(text.as_bytes(), std::slice::from_ref(target)) {
                 Parsed::Record(record) => Some(record.tables),
                 Parsed::Unparsed(_) => None,
             },
@@ -291,7 +311,7 @@ fn status(entries: &[AffectedRanges], version: &str) -> Status {
 
 /// The fix of an advisory that affects `version`: `None` when a range that contains it has no
 /// later `fixed` event, or when no range contains it; otherwise the highest of the ranges'
-/// fixes. An error when two fixes can't be compared.
+/// fixes. An error when the scheme can't read a fix, or two fixes can't be compared.
 fn fix(
     entries: &[AffectedRanges],
     version: &str,
@@ -308,7 +328,8 @@ fn fix(
     highest(fixes, scheme)
 }
 
-/// The highest of `versions` in the scheme's order, the first of equals; `None` when empty.
+/// The highest of `versions` in the scheme's order, the first of equals; `None` when empty. An
+/// error when the scheme can't read one of them, a lone one included.
 fn highest(
     versions: impl IntoIterator<Item = String>,
     scheme: Scheme,
@@ -317,7 +338,9 @@ fn highest(
     for v in versions {
         best = match best {
             Some(b) if scheme.compare_str(&v, &b)? != Ordering::Greater => Some(b),
-            _ => Some(v),
+            Some(_) => Some(v),
+            // A lone version is parsed too, so a fix the scheme can't read is never handed on.
+            None => scheme.parse(&v).map(|_| Some(v))?,
         };
     }
     Ok(best)
@@ -806,5 +829,92 @@ mod tests {
     #[test]
     fn malformed_line_is_an_error() {
         assert!(match_line(r#"{"ecosystem": "npm""#).is_err());
+    }
+
+    /// `match_line` on a line written by hand, its output parsed back.
+    fn run_text(line: &str) -> Result<Value, Box<dyn std::error::Error>> {
+        Ok(serde_json::from_str(&match_line(line)?)?)
+    }
+
+    #[test]
+    fn duplicate_field_in_an_entry_cannot_evaluate() -> TestResult {
+        let input = r#"{"ecosystem": "npm", "name": "pkg", "versions": ["1.0.0"],
+            "advisories": [{"id": "V", "affected": [{"package": {"ecosystem": "npm",
+            "name": "pkg"}, "ranges": [], "versions": ["1.0.0"], "versions": ["2.0.0"]}]}]}"#;
+        let want = out("npm", vec![version("1.0.0", None, vec![cannot("V")])]);
+        assert_eq!(run_text(input)?, want);
+        Ok(())
+    }
+
+    #[test]
+    fn affected_past_the_reader_cap_cannot_evaluate() -> TestResult {
+        let entry = r#"{"package": {"ecosystem": "npm", "name": "pkg"}, "versions": ["1.0.0"]}"#;
+        let entries = vec![entry; karst_vulndb::MAX_AFFECTED + 1].join(",");
+        let input = format!(
+            r#"{{"ecosystem": "npm", "name": "pkg", "versions": ["1.0.0"],
+                "advisories": [{{"id": "W", "affected": [{entries}]}}]}}"#
+        );
+        let want = out("npm", vec![version("1.0.0", None, vec![cannot("W")])]);
+        assert_eq!(run_text(&input)?, want);
+        Ok(())
+    }
+
+    #[test]
+    fn affected_not_an_array_is_an_error() {
+        let input = r#"{"ecosystem": "npm", "name": "pkg", "versions": ["1.0.0"],
+            "advisories": [{"id": "X", "affected": {}}]}"#;
+        assert!(match_line(input).is_err());
+    }
+
+    #[test]
+    fn advisory_id_past_the_reader_limit_is_an_error() {
+        let long = "x".repeat(karst_vulndb::MAX_ADVISORY_ID_BYTES + 1);
+        let input = npm(
+            &["1.0.0"],
+            vec![ranged("npm", &long, &[("introduced", "0")])],
+        );
+        let result = match_line(&input.to_string());
+        assert!(result.is_err());
+        let message = result.err().unwrap_or_default();
+        assert!(!message.contains(&long), "{message}");
+    }
+
+    #[test]
+    fn advisory_id_at_the_reader_limit_is_evaluated() -> TestResult {
+        let id = "x".repeat(karst_vulndb::MAX_ADVISORY_ID_BYTES);
+        let input = npm(&["1.0.0"], vec![ranged("npm", &id, &[("introduced", "0")])]);
+        let want = out(
+            "npm",
+            vec![version("1.0.0", None, vec![affected(&id, None)])],
+        );
+        assert_eq!(run(&input)?, want);
+        Ok(())
+    }
+
+    #[test]
+    fn unreadable_lone_fix_cannot_evaluate() -> TestResult {
+        // PEP 440 can't read the SEMVER range's only fix.
+        let s = ranged("PyPI", "S", &[("introduced", "0"), ("fixed", "3.0.0-foo")]);
+        let want = out("PyPI", vec![version("1.0.0", None, vec![cannot("S")])]);
+        assert_eq!(run(&line("PyPI", &["1.0.0"], vec![s]))?, want);
+        Ok(())
+    }
+
+    #[test]
+    fn unreadable_fix_keeps_another_advisory_fix() -> TestResult {
+        let s = ranged("PyPI", "S", &[("introduced", "0"), ("fixed", "3.0.0-foo")]);
+        let eco = json!({"type": "ECOSYSTEM",
+                         "events": [{"introduced": "0"}, {"fixed": "4.0.0"}]});
+        let t = advisory("T", vec![entry("PyPI", vec![eco], &[])]);
+        let want = out(
+            "PyPI",
+            vec![version(
+                "1.0.0",
+                Some("4.0.0"),
+                vec![cannot("S"), affected("T", Some("4.0.0"))],
+            )],
+        );
+        assert_eq!(run(&line("PyPI", &["1.0.0"], vec![s, t]))?, want);
+        Ok(())
     }
 }

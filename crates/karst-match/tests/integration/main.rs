@@ -1,7 +1,9 @@
 //! The karst-match program, run with piped input.
 
-use std::io::Write;
+use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Output, Stdio};
+use std::sync::mpsc;
+use std::time::Duration;
 
 use karst_match::MAX_LINE_BYTES;
 use serde_json::Value;
@@ -97,5 +99,40 @@ fn oversized_line_is_refused() -> TestResult {
     let output = run(input)?;
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(json_lines(&output.stdout)?.len(), 1);
+    Ok(())
+}
+
+#[test]
+fn answer_is_written_while_input_stays_open() -> TestResult {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_karst-match"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let mut stdin = child.stdin.take().ok_or("no standard input")?;
+    let stdout = child.stdout.take().ok_or("no standard output")?;
+    let (send, receive) = mpsc::channel();
+    // Ends when the program writes a line or its output closes, so killing the program ends it.
+    let reader = std::thread::spawn(move || {
+        let mut line = String::new();
+        send.send(BufReader::new(stdout).read_line(&mut line).map(|_| line))
+    });
+    let input = br#"{"ecosystem": "npm", "name": "pkg", "versions": [], "advisories": []}"#;
+    let written = stdin.write_all(input).and_then(|()| stdin.write_all(b"\n"));
+    let answer = receive.recv_timeout(Duration::from_secs(5));
+    // Standard input is still open here; the program is stopped and reaped either way.
+    let killed = child.kill();
+    let reaped = child.wait();
+    drop(stdin);
+    reader
+        .join()
+        .map_err(|_| "the output reader panicked")?
+        .map_err(|_| "the output reader could not pass on what it read")?;
+    written?;
+    killed?;
+    reaped?;
+    let line = answer.map_err(|_| "no answer while standard input was open")??;
+    let value: Value = serde_json::from_str(&line)?;
+    assert_eq!(value["name"], "pkg");
     Ok(())
 }

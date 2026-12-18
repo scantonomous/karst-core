@@ -16,5 +16,7 @@ workspace = true
 karst-osv = { path = "../karst-osv" }
 # The ecosystem's own version order.
 karst-version = { path = "../karst-version" }
+# The advisory reader's limits, so a line is refused where the reader would refuse it.
+karst-vulndb = { path = "../karst-vulndb" }
 serde.workspace = true
 serde_json.workspace = true

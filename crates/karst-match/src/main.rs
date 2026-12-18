@@ -3,7 +3,9 @@
 //!
 //! On the first line it refuses, it writes `line {n}: {message}` to standard error and exits
 //! with status 2; the message never repeats the line. A line longer than `MAX_LINE_BYTES` is
-//! refused before it is read whole. It takes no arguments and opens no file and no socket.
+//! refused before it is read whole. Each answer is written before the next line is read, so a
+//! caller may send one line and wait for its answer. It takes no arguments and opens no file and
+//! no socket.
 
 use std::io::{self, BufRead, BufWriter, Read, Write};
 use std::process::ExitCode;
@@ -45,9 +47,8 @@ fn run() -> Result<(), (u64, String)> {
         let text = std::str::from_utf8(&line).map_err(|_| (n, "not UTF-8".to_owned()))?;
         let answer = match_line(text).map_err(|message| (n, message))?;
         writeln!(output, "{answer}")
+            .and_then(|()| output.flush())
             .map_err(|_| (n, "standard output could not be written".to_owned()))?;
     }
-    output
-        .flush()
-        .map_err(|_| (n, "standard output could not be written".to_owned()))
+    Ok(())
 }
