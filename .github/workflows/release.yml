@@ -73,8 +73,10 @@ jobs:
         if: steps.vet-cache.outputs.cache-hit != 'true'
         run: tools/cargo-vet/install.sh
 
-      - name: Supply chain (cargo vet, before anything compiles)
-        run: cargo vet --locked
+      - name: Supply chain (cargo vet, no exemptions, before anything compiles)
+        run: |
+          cargo vet --locked
+          python3 -I scripts/check_vet_exemptions.py supply-chain/config.toml
 
       - name: Build karst-match (static, aarch64-unknown-linux-musl)
         run: cargo build --locked --release -p karst-match --target aarch64-unknown-linux-musl
