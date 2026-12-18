@@ -21,7 +21,8 @@
 //! - `target` is the lowest upgrade that clears every advisory with a fix: it starts at the
 //!   highest fix and rises through the `fixed` events of any range, of any advisory on the line,
 //!   that still contains it. A range's `fixed` event is not used while the same entry also
-//!   holds the candidate in a range with no later `fixed` event. An advisory that the target
+//!   holds the candidate in a range with no later `fixed` event, and a `fixed` event the
+//!   ecosystem's scheme can't read is not used either. An advisory that the target
 //!   doesn't clear decidably keeps no fix. With no fix left, or when the target is not above
 //!   the version in the ecosystem's own order, there is no target and no fix.
 //! - `versions` is in ascending order, each version once. Versions the ecosystem's scheme
@@ -31,12 +32,14 @@
 //! not affected, so its versions can't be evaluated this way.
 //!
 //! A line that asks for more than [`MAX_ANSWERS`] answers (its versions times its advisories)
-//! is refused as an error before any advisory is read, so the output stays bounded. So is a line
-//! with an advisory id longer than the OSV reader's limit (`karst_vulndb::MAX_ADVISORY_ID_BYTES`),
-//! since each id is repeated once per version.
+//! is refused as an error before any advisory is read. So is a line with an advisory id longer
+//! than the OSV reader's limit (`karst_vulndb::MAX_ADVISORY_ID_BYTES`), since each id is repeated
+//! once per version. These two caps bound how many answers a line gets and how long an id is.
 //!
-//! The caps bound the program's memory and output, not its running time: a caller that reads
-//! advisories it does not trust runs the program under a timeout.
+//! An answer also carries a fix, which can be as long as the OSV reader lets a version be, so the
+//! caps keep the program's memory and output finite but not small, and they do not bound its
+//! running time: a caller that reads advisories it does not trust runs the program under a
+//! timeout and a memory limit.
 //!
 //! An error message never repeats the line's text.
 
@@ -393,7 +396,8 @@ fn choose_target(
 }
 
 /// Raises `candidate` through the `fixed` events of every range, of every advisory on the line,
-/// that contains it, until none does. It only rises, through a finite set of events, so it ends.
+/// that contains it, until none does. A `fixed` event the scheme can't compare with the
+/// candidate is not used. It only rises, through a finite set of events, so it ends.
 fn rise(advisories: &[Advisory], start: String, scheme: Scheme) -> Result<String, ParseError> {
     let mut candidate = start;
     loop {
@@ -405,7 +409,7 @@ fn rise(advisories: &[Advisory], start: String, scheme: Scheme) -> Result<String
         {
             if let Closing::Fixed(list) = entry.closing(&candidate) {
                 for fixed in list {
-                    if scheme.compare_str(&fixed, &candidate)? == Ordering::Greater {
+                    if scheme.compare_str(&fixed, &candidate) == Ok(Ordering::Greater) {
                         above.push(fixed);
                     }
                 }
@@ -915,6 +919,40 @@ mod tests {
             )],
         );
         assert_eq!(run(&line("PyPI", &["1.0.0"], vec![s, t]))?, want);
+        Ok(())
+    }
+
+    #[test]
+    fn unreadable_fix_keeps_a_lower_fix_of_another_advisory() -> TestResult {
+        // The other advisory's fix is below the unreadable one, which the target skips.
+        let s = ranged("PyPI", "S", &[("introduced", "0"), ("fixed", "3.0.0-foo")]);
+        let eco = json!({"type": "ECOSYSTEM",
+                         "events": [{"introduced": "0"}, {"fixed": "2.0.0"}]});
+        let t = advisory("T", vec![entry("PyPI", vec![eco], &[])]);
+        let want = out(
+            "PyPI",
+            vec![version(
+                "1.0.0",
+                Some("2.0.0"),
+                vec![cannot("S"), affected("T", Some("2.0.0"))],
+            )],
+        );
+        assert_eq!(run(&line("PyPI", &["1.0.0"], vec![s, t]))?, want);
+        Ok(())
+    }
+
+    #[test]
+    fn skipped_unreadable_fix_does_not_clear() -> TestResult {
+        // The candidate 2.0.0 is still inside the SEMVER range, whose fix PEP 440 can't read.
+        let eco = json!({"type": "ECOSYSTEM",
+                         "events": [{"introduced": "0"}, {"fixed": "2.0.0"}]});
+        let sem = semver(&[("introduced", "1.5.0"), ("fixed", "3.0.0-foo")]);
+        let u = advisory("U", vec![entry("PyPI", vec![eco, sem], &[])]);
+        let want = out(
+            "PyPI",
+            vec![version("1.0.0", None, vec![affected("U", None)])],
+        );
+        assert_eq!(run(&line("PyPI", &["1.0.0"], vec![u]))?, want);
         Ok(())
     }
 }

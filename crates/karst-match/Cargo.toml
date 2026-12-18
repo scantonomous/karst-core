@@ -19,4 +19,8 @@ karst-version = { path = "../karst-version" }
 # The advisory reader's limits, so a line is refused where the reader would refuse it.
 karst-vulndb = { path = "../karst-vulndb" }
 serde.workspace = true
-serde_json.workspace = true
+# The advisories' entries are kept as raw text for the OSV reader. The feature is named here and
+# not in the workspace because it changes how every `serde_json::Value` in the same build reads
+# an object keyed by serde_json's private token, and nothing this program is built from reads a
+# `Value` from its input.
+serde_json = { workspace = true, features = ["raw_value"] }
