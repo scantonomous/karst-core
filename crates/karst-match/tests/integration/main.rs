@@ -72,9 +72,30 @@ fn empty_input_is_success() -> TestResult {
     Ok(())
 }
 
+/// A valid line padded with trailing spaces, which JSON allows, to `len` bytes.
+fn padded(len: usize) -> Vec<u8> {
+    let mut line =
+        br#"{"ecosystem": "npm", "name": "pkg", "versions": ["1.0.0"], "advisories": []}"#.to_vec();
+    line.resize(len, b' ');
+    line
+}
+
 #[test]
 fn oversized_line_is_refused() -> TestResult {
-    let output = run(vec![b' '; MAX_LINE_BYTES + 1])?;
+    // Valid but for its length: only the cap can refuse it.
+    let output = run(padded(MAX_LINE_BYTES + 1))?;
     assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8(output.stderr)?;
+    assert!(
+        stderr.starts_with(&format!("line 1: longer than {MAX_LINE_BYTES} bytes")),
+        "{stderr}"
+    );
+
+    // At the cap, with its newline, the line is read.
+    let mut input = padded(MAX_LINE_BYTES);
+    input.push(b'\n');
+    let output = run(input)?;
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(json_lines(&output.stdout)?.len(), 1);
     Ok(())
 }
