@@ -90,18 +90,19 @@ jobs:
           "$BIN" < "$FIXTURES/smoke.jsonl" > "$RUNNER_TEMP/smoke.out"
           cmp "$FIXTURES/smoke.expected.jsonl" "$RUNNER_TEMP/smoke.out"
 
-      # sha256sum runs beside the renamed binary, so `sha256sum -c` works beside a download.
+      # In dist in the workspace, which the upload step names by a relative path. sha256sum runs
+      # beside the renamed binary, so `sha256sum -c` works beside a download.
       - name: SHA-256
         run: |
-          mkdir -p "$RUNNER_TEMP/dist"
-          cp "$BIN" "$RUNNER_TEMP/dist/karst-match-aarch64-linux-musl"
-          (cd "$RUNNER_TEMP/dist" && sha256sum karst-match-aarch64-linux-musl > karst-match-aarch64-linux-musl.sha256)
-          cat "$RUNNER_TEMP/dist/karst-match-aarch64-linux-musl.sha256"
+          mkdir -p dist
+          cp "$BIN" dist/karst-match-aarch64-linux-musl
+          (cd dist && sha256sum karst-match-aarch64-linux-musl > karst-match-aarch64-linux-musl.sha256)
+          cat dist/karst-match-aarch64-linux-musl.sha256
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: karst-match-aarch64-linux-musl
-          path: ${{ runner.temp }}/dist/
+          path: dist/
           if-no-files-found: error
 
   publish:
