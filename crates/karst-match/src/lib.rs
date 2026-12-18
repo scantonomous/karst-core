@@ -24,6 +24,9 @@
 //! - `versions` is in ascending order, each version once. Versions the ecosystem's scheme
 //!   can't parse come last, in input order, and can't be evaluated.
 //!
+//! A fix-only ecosystem (Amazon Linux) is refused as an error: its advisories never say what is
+//! not affected, so its versions can't be evaluated this way.
+//!
 //! An error message never repeats the line's text.
 
 use std::cmp::Ordering;
@@ -127,6 +130,12 @@ pub fn match_line(line: &str) -> Result<String, String> {
     let input: InputLine = serde_json::from_str(line).map_err(|e| shape_error(&e))?;
     let target = Target::parse(&input.ecosystem)
         .map_err(|_| "the ecosystem is not one this program can evaluate".to_owned())?;
+    if target.fix_only() {
+        return Err(
+            "the ecosystem's advisories list fixes only, which this program cannot evaluate"
+                .to_owned(),
+        );
+    }
     let scheme = target
         .scheme()
         .ok_or_else(|| "the ecosystem has no version comparator".to_owned())?;
@@ -714,6 +723,30 @@ mod tests {
         let result = match_line(&input);
         assert!(result.is_err());
         assert!(!result.err().unwrap_or_default().contains("Maven2"));
+    }
+
+    #[test]
+    fn fix_only_ecosystem_is_refused() {
+        let input = |ecosystem: &str| {
+            let fix = advisory(
+                "A",
+                vec![
+                    json!({"package": {"ecosystem": ecosystem, "name": "leaky-name"},
+                            "ranges": [{"type": "ECOSYSTEM",
+                                        "events": [{"introduced": "0"}, {"fixed": "9.9.9"}]}]}),
+                ],
+            );
+            json!({"ecosystem": ecosystem, "name": "leaky-name", "versions": ["9.8.7"],
+                   "advisories": [fix]})
+            .to_string()
+        };
+        let refused = match_line(&input("Amazon Linux:2023"));
+        assert!(refused.is_err());
+        let message = refused.err().unwrap_or_default();
+        assert!(!message.contains("leaky-name"), "{message}");
+        assert!(!message.contains("9.8.7"), "{message}");
+        // A distribution table that says what is not affected is evaluated.
+        assert!(match_line(&input("Debian:12")).is_ok());
     }
 
     #[test]
