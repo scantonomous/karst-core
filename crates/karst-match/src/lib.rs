@@ -22,9 +22,11 @@
 //!   highest fix and rises through the `fixed` events of any range, of any advisory on the line,
 //!   that still contains it. A range's `fixed` event is not used while the same entry also
 //!   holds the candidate in a range with no later `fixed` event, and a `fixed` event the
-//!   ecosystem's scheme can't read is not used either. An advisory that the target
-//!   doesn't clear decidably keeps no fix. With no fix left, or when the target is not above
-//!   the version in the ecosystem's own order, there is no target and no fix.
+//!   ecosystem's scheme can't read is not used either. When the search stops at a candidate
+//!   that a range still holds and that range's `fixed` event is not above it in the
+//!   ecosystem's order, there is no target and no fix. An advisory that the target doesn't
+//!   clear decidably keeps no fix. With no fix left, or when the target is not above the
+//!   version in the ecosystem's own order, there is no target and no fix.
 //! - `versions` is in ascending order, each version once. Versions the ecosystem's scheme
 //!   can't parse come last, in input order, and can't be evaluated.
 //!
@@ -364,12 +366,11 @@ fn choose_target(
         _ => None,
     });
     let candidate = match highest(fixes, scheme).and_then(|start| match start {
-        Some(start) => rise(advisories, start, scheme).map(Some),
+        Some(start) => rise(advisories, start, scheme),
         None => Ok(None),
     }) {
         Ok(Some(candidate)) => candidate,
-        Ok(None) => return None,
-        Err(_) => {
+        Ok(None) | Err(_) => {
             drop_fixes(answers);
             return None;
         }
@@ -399,11 +400,18 @@ fn choose_target(
 
 /// Raises `candidate` through the `fixed` events of every range, of every advisory on the line,
 /// that contains it, until none does. A `fixed` event the scheme can't compare with the
-/// candidate is not used. It only rises, through a finite set of events, so it ends.
-fn rise(advisories: &[Advisory], start: String, scheme: Scheme) -> Result<String, ParseError> {
+/// candidate is not used. When it stops at a candidate that a range still holds and that range's
+/// `fixed` event is not above it in the scheme's order, there is no target (`None`). It only
+/// rises, through a finite set of events, so it ends.
+fn rise(
+    advisories: &[Advisory],
+    start: String,
+    scheme: Scheme,
+) -> Result<Option<String>, ParseError> {
     let mut candidate = start;
     loop {
         let mut above = Vec::new();
+        let mut held = false;
         for entry in advisories
             .iter()
             .filter_map(|a| a.entries.as_deref())
@@ -411,15 +419,18 @@ fn rise(advisories: &[Advisory], start: String, scheme: Scheme) -> Result<String
         {
             if let Closing::Fixed(list) = entry.closing(&candidate) {
                 for fixed in list {
-                    if scheme.compare_str(&fixed, &candidate) == Ok(Ordering::Greater) {
-                        above.push(fixed);
+                    match scheme.compare_str(&fixed, &candidate) {
+                        Ok(Ordering::Greater) => above.push(fixed),
+                        Ok(_) => held = true,
+                        Err(_) => {}
                     }
                 }
             }
         }
         match highest(above, scheme)? {
             Some(next) => candidate = next,
-            None => return Ok(candidate),
+            None if held => return Ok(None),
+            None => return Ok(Some(candidate)),
         }
     }
 }
@@ -967,6 +978,82 @@ mod tests {
             vec![version("1.0.0", None, vec![affected("U", None)])],
         );
         assert_eq!(run(&line("PyPI", &["1.0.0"], vec![u]))?, want);
+        Ok(())
+    }
+
+    /// An ECOSYSTEM range fixed at `1.0.0-1`, which PEP 440 reads as a post-release of 1.0.0.
+    fn held_a() -> Value {
+        let eco = json!({"type": "ECOSYSTEM",
+                         "events": [{"introduced": "0"}, {"fixed": "1.0.0-1"}]});
+        advisory("A", vec![entry("PyPI", vec![eco], &[])])
+    }
+
+    /// A SEMVER range that holds `1.0.0-1` below `1.0.0`, where its next `fixed` event is.
+    fn held_b() -> Value {
+        ranged(
+            "PyPI",
+            "B",
+            &[
+                ("introduced", "1.0.0-1"),
+                ("fixed", "1.0.0"),
+                ("introduced", "1.0.0"),
+                ("fixed", "2.0.0"),
+            ],
+        )
+    }
+
+    #[test]
+    fn held_target_gives_no_target() -> TestResult {
+        // B contains the candidate 1.0.0-1, and its fix 1.0.0 is below it in PEP 440's order.
+        let want = out(
+            "PyPI",
+            vec![version(
+                "0.9.0",
+                None,
+                vec![affected("A", None), not_affected("B")],
+            )],
+        );
+        assert_eq!(
+            run(&line("PyPI", &["0.9.0"], vec![held_a(), held_b()]))?,
+            want
+        );
+        let want = out(
+            "PyPI",
+            vec![version(
+                "0.9.0",
+                None,
+                vec![not_affected("B"), affected("A", None)],
+            )],
+        );
+        assert_eq!(
+            run(&line("PyPI", &["0.9.0"], vec![held_b(), held_a()]))?,
+            want
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn held_range_left_through_another_advisory_keeps_the_target() -> TestResult {
+        // C lifts the candidate out of B's range, so B holding it does no harm.
+        let eco = json!({"type": "ECOSYSTEM",
+                         "events": [{"introduced": "1.0.0"}, {"fixed": "3.0.0"}]});
+        let c = advisory("C", vec![entry("PyPI", vec![eco], &[])]);
+        let want = out(
+            "PyPI",
+            vec![version(
+                "0.9.0",
+                Some("3.0.0"),
+                vec![
+                    affected("A", Some("1.0.0-1")),
+                    not_affected("B"),
+                    not_affected("C"),
+                ],
+            )],
+        );
+        assert_eq!(
+            run(&line("PyPI", &["0.9.0"], vec![held_a(), held_b(), c]))?,
+            want
+        );
         Ok(())
     }
 }
