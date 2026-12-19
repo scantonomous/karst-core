@@ -2,4 +2,5 @@
 # CI installs it with a pinned, SHA-256-checked rustup-init (.github/workflows/ci.yml). Rust 1.99.1 is the stable release from 2026-10-15.
 channel = "1.99.1"
 components = ["rustfmt", "clippy"]
+targets = ["aarch64-unknown-linux-musl"]
 profile = "minimal"

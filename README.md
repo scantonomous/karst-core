@@ -53,6 +53,14 @@ only, and `karst-vulndb` and `karst-dbupdate` use Unix file permissions.
 to run a child without it, and the gate's containment tests fail rather than skip. In a
 container, the host's kernel is the one that counts.
 
+## Releases
+
+From `v0.4.0` on, each tag `v*` has a GitHub release with two assets:
+`karst-match-aarch64-linux-musl` and `karst-match-aarch64-linux-musl.sha256`. The first is the
+`karst-match` program built for arm64 Linux (`aarch64-unknown-linux-musl`) and statically linked,
+so it runs on any arm64 Linux whatever its C library. To verify a download, put both files in one
+directory and run `sha256sum -c karst-match-aarch64-linux-musl.sha256` there.
+
 ## Building
 
 The toolchain is pinned in `rust-toolchain.toml`. The gate also needs cargo-vet
