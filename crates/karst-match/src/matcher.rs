@@ -26,7 +26,10 @@
 //!   that a range still holds and that range's `fixed` event is not above it in the
 //!   ecosystem's order, there is no target and no fix. An advisory that the target doesn't
 //!   clear decidably keeps no fix. With no fix left, or when the target is not above the
-//!   version in the ecosystem's own order, there is no target and no fix.
+//!   version in the ecosystem's own order, there is no target and no fix. When a range's type
+//!   orders versions differently from the ecosystem (for example a SEMVER range on a package
+//!   whose ecosystem's order is not SemVer's), the target can be higher than the lowest version
+//!   that clears every advisory, or there can be no target.
 //! - `versions` is in ascending order, each version once. Versions the ecosystem's scheme
 //!   can't parse come last, in input order, and can't be evaluated.
 //!
@@ -57,13 +60,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
 /// The longest input line the program reads, without its newline.
-pub const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
+pub(crate) const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
 
 /// The most answers one line may ask for: its versions times its advisories, as the line gives
 /// them, before duplicates are removed. A line of real advisory data asks for far fewer: the
 /// most-advised packages have a few hundred advisories, and a line carries the versions one
 /// project installs.
-pub const MAX_ANSWERS: usize = 100_000;
+const MAX_ANSWERS: usize = 100_000;
 
 /// The `modified` time every advisory is given: the reader needs one, and matching never reads it.
 const MODIFIED: &str = "1970-01-01T00:00:00Z";
@@ -144,7 +147,7 @@ enum Status {
 }
 
 /// One input line to one output line, both without the newline.
-pub fn match_line(line: &str) -> Result<String, String> {
+pub(crate) fn match_line(line: &str) -> Result<String, String> {
     let input: InputLine = serde_json::from_str(line).map_err(|e| shape_error(&e))?;
     let target = Target::parse(&input.ecosystem)
         .map_err(|_| "the ecosystem is not one this program can evaluate".to_owned())?;
@@ -806,6 +809,12 @@ mod tests {
         assert!(!message.contains("9.8.7"), "{message}");
         // A distribution table that says what is not affected is evaluated.
         assert!(match_line(&input("Debian:12")).is_ok());
+    }
+
+    #[test]
+    fn line_limit() {
+        // The integration tests state this number, since they can't import it.
+        assert_eq!(MAX_LINE_BYTES, 16 * 1024 * 1024);
     }
 
     #[test]
