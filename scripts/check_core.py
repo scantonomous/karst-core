@@ -20,6 +20,7 @@ CORE_CRATES = [
     "karst-base",
     "karst-dbupdate",
     "karst-fetch",
+    "karst-match",
     "karst-osv",
     "karst-registry",
     "karst-sandbox",
