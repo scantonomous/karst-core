@@ -326,6 +326,136 @@ fn nothing_to_compare_and_no_scheme_cannot_be_evaluated() {
     assert!(cannot(&r, "1.0"));
 }
 
+// ---- which fixed event closes the range a version is in ----------------------------------------
+
+fn fixed(versions: &[&str]) -> Closing {
+    Closing::Fixed(versions.iter().map(|v| (*v).to_owned()).collect())
+}
+
+#[test]
+fn closing_below_the_fix_gives_the_fix() {
+    let r = eco(&[("introduced", "0"), ("fixed", "4.17.21")]);
+    assert_eq!(r.closing("4.17.20"), fixed(&["4.17.21"]));
+}
+
+#[test]
+fn closing_at_the_fix_is_outside() {
+    let r = eco(&[("introduced", "0"), ("fixed", "4.17.21")]);
+    assert_eq!(r.closing("4.17.21"), Closing::Outside);
+}
+
+fn two_pairs() -> AffectedRanges {
+    eco(&[
+        ("introduced", "1.0"),
+        ("fixed", "1.2"),
+        ("introduced", "2.0"),
+        ("fixed", "2.3"),
+    ])
+}
+
+#[test]
+fn closing_in_the_first_of_two_pairs_gives_its_fix() {
+    assert_eq!(two_pairs().closing("1.1"), fixed(&["1.2"]));
+}
+
+#[test]
+fn closing_in_the_second_of_two_pairs_gives_its_fix() {
+    assert_eq!(two_pairs().closing("2.1"), fixed(&["2.3"]));
+}
+
+#[test]
+fn closing_between_two_pairs_is_outside() {
+    assert_eq!(two_pairs().closing("1.5"), Closing::Outside);
+}
+
+#[test]
+fn closing_at_a_shared_bound_gives_the_later_fix() {
+    let r = eco(&[
+        ("introduced", "1.0"),
+        ("fixed", "2.0"),
+        ("introduced", "2.0"),
+        ("fixed", "3.0"),
+    ]);
+    assert_eq!(r.closing("2.0"), fixed(&["3.0"]));
+}
+
+#[test]
+fn closing_below_a_last_affected_is_unfixed() {
+    let r = eco(&[("introduced", "0"), ("last_affected", "1.2.3")]);
+    assert_eq!(r.closing("1.0"), Closing::Unfixed);
+}
+
+#[test]
+fn closing_with_no_closer_is_unfixed() {
+    let r = eco(&[("introduced", "1.0")]);
+    assert_eq!(r.closing("5.0"), Closing::Unfixed);
+}
+
+#[test]
+fn closing_in_two_fixed_ranges_gives_both_fixes_in_range_order() {
+    let r = ranges(
+        Scheme::Pep440,
+        &[],
+        vec![
+            range("ECOSYSTEM", &[("introduced", "0"), ("fixed", "2.0")]),
+            range("ECOSYSTEM", &[("introduced", "1.0"), ("fixed", "3.0")]),
+        ],
+    );
+    assert_eq!(r.closing("1.5"), fixed(&["2.0", "3.0"]));
+}
+
+#[test]
+fn closing_in_a_fixed_and_an_unfixed_range_is_unfixed() {
+    let r = ranges(
+        Scheme::Pep440,
+        &[],
+        vec![
+            range("ECOSYSTEM", &[("introduced", "0"), ("fixed", "2.0")]),
+            range("ECOSYSTEM", &[("introduced", "1.0")]),
+        ],
+    );
+    assert_eq!(r.closing("1.5"), Closing::Unfixed);
+}
+
+#[test]
+fn closing_a_listed_version_with_no_range_is_outside() {
+    let r = ranges(Scheme::Pep440, &["1.0"], vec![]);
+    assert_eq!(r.closing("1.0"), Closing::Outside);
+    assert!(affected(&r, "1.0"));
+}
+
+#[test]
+fn closing_a_version_that_does_not_parse_is_outside() {
+    let r = eco(&[("introduced", "0"), ("fixed", "2.0")]);
+    assert_eq!(r.closing("not a version"), Closing::Outside);
+}
+
+#[test]
+fn closing_where_the_range_is_ambiguous_is_outside() {
+    // Above 1.0 the range is open or empty depending on the tie order.
+    let r = eco(&[("introduced", "1.0"), ("fixed", "1.0")]);
+    assert_eq!(r.closing("1.5"), Closing::Outside);
+}
+
+#[test]
+fn closing_a_git_range_is_outside() {
+    let r = ranges(
+        Scheme::Pep440,
+        &[],
+        vec![range("GIT", &[("introduced", "abc"), ("fixed", "def")])],
+    );
+    assert_eq!(r.closing("1.0"), Closing::Outside);
+}
+
+#[test]
+fn closing_with_no_scheme_is_outside() {
+    let r = AffectedRanges::new(
+        &package(&[], vec![range("ECOSYSTEM", &[("introduced", "0")])]),
+        None,
+    );
+    assert_eq!(r.closing("1.0"), Closing::Outside);
+}
+
 // ---- properties over shuffled events -----------------------------------------------------------
 
 /// xorshift64: a fixed, dependency-free stream for shuffling.

@@ -16,6 +16,7 @@ GNU Affero General Public License, version 3 only (see [LICENSE](LICENSE)).
 | `karst-version` | Version comparison for each package ecosystem: SemVer (npm, crates.io, Go), PEP 440, Debian, RPM, Maven, Alpine apk, RubyGems, NuGet and Composer. | none |
 | `karst-osv` | OSV advisories and Amazon Linux advisories, reduced to what matching needs, and the mapping from packages to OSV ecosystems. | none |
 | `karst-vulndb` | The local vulnerability database: one table per ecosystem, replaced atomically. | none |
+| `karst-match` | A program, with no library, that matches a package's installed versions against its OSV advisories, one JSON line in and one out: per version and advisory whether it is affected and the fixed version that closes it, and per version the lowest upgrade that clears the advisories that have a fix. | none |
 | `karst-registry` | An OCI and Docker registry client: references, manifests, the platform choice, size limits and token authentication. It sends nothing itself; the caller supplies the transport. | none |
 | `karst-sandbox` | Runs a child process under Landlock, seccomp and resource limits, with no network. | none |
 | `karst-artifacts` | A blob cache, safe extraction of tar layers and zips into a file map, and package cataloging of the extracted tree with a contained Syft build. | none |

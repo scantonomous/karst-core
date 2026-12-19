@@ -1,0 +1,29 @@
+[package]
+name = "karst-match"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# Offline (scripts/check_deps.py): a program that reads JSON lines on standard input and writes
+# JSON lines on standard output. It opens no file and no socket.
+[dependencies]
+# Ecosystem names, the OSV record reader and the range evaluator.
+karst-osv = { path = "../karst-osv" }
+# The ecosystem's own version order.
+karst-version = { path = "../karst-version" }
+# The advisory reader's limits, so a line is refused where the reader would refuse it.
+karst-vulndb = { path = "../karst-vulndb" }
+serde.workspace = true
+# The advisories' entries are kept as raw text for the OSV reader. The feature is named here and
+# not in the workspace because it changes how every `serde_json::Value` in the same build reads
+# an object keyed by serde_json's private token, and nothing this program is built from reads a
+# `Value` from its input. The crate is a program with no library, so no other program can link it
+# together with the workspace's libraries. A build of the whole workspace still turns the feature
+# on for every crate in that one build, since cargo unifies features over a build, which is why
+# the released program is built with `-p karst-match` alone.
+serde_json = { workspace = true, features = ["raw_value"] }

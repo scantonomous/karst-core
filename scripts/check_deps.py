@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """The offline crates never reach the network, even transitively: karst-base, karst-vulndb,
-karst-version, karst-osv, karst-registry, karst-sandbox and karst-artifacts. karst-version
-compares versions taken from hostile catalogs; karst-osv parses advisories, whose download lives
-in karst-dbupdate; karst-registry holds the registry protocol and sends nothing itself, its user
-supplying the transport; karst-sandbox runs a child with no network; karst-artifacts extracts and
-catalogs what was fetched elsewhere. Only karst-fetch and karst-dbupdate may use the network.
+karst-version, karst-osv, karst-registry, karst-sandbox, karst-artifacts and karst-match.
+karst-version compares versions taken from hostile catalogs; karst-osv parses advisories, whose
+download lives in karst-dbupdate; karst-registry holds the registry protocol and sends nothing
+itself, its user supplying the transport; karst-sandbox runs a child with no network;
+karst-artifacts extracts and catalogs what was fetched elsewhere; karst-match matches versions
+against advisories it reads on standard input. Only karst-fetch and karst-dbupdate may use the
+network.
 
 An allowlist, not a denylist (a denylist cannot name every HTTP, TLS or cloud SDK crate). Every
 package reachable from an offline crate through normal or build dependencies, on any platform, must
@@ -27,6 +29,7 @@ OFFLINE_CRATES = [
     "karst-registry",
     "karst-sandbox",
     "karst-artifacts",
+    "karst-match",
 ]
 
 
