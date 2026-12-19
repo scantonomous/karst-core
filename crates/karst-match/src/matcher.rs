@@ -28,8 +28,9 @@
 //!   clear decidably keeps no fix. With no fix left, or when the target is not above the
 //!   version in the ecosystem's own order, there is no target and no fix. When a range's type
 //!   orders versions differently from the ecosystem (for example a SEMVER range on a package
-//!   whose ecosystem's order is not SemVer's), the target can be higher than the lowest version
-//!   that clears every advisory, or there can be no target.
+//!   whose ecosystem's order is not SemVer's), or when a range ends at a `limit` event below
+//!   its `fixed` event, the target can be higher than the lowest version that clears every
+//!   advisory, or there can be no target.
 //! - `versions` is in ascending order, each version once. Versions the ecosystem's scheme
 //!   can't parse come last, in input order, and can't be evaluated.
 //!
