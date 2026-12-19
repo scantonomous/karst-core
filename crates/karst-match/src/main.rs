@@ -1,5 +1,6 @@
 //! karst-match: reads one JSON line per package on standard input and writes one JSON line per
-//! input line on standard output, in the same order (the library's docs give both shapes).
+//! input line on standard output, in the same order (the [`matcher`] module's docs give both
+//! shapes and the rules).
 //!
 //! On the first line it refuses, it writes `line {n}: {message}` to standard error and exits
 //! with status 2; the message never repeats the line. A line longer than `MAX_LINE_BYTES` is
@@ -10,7 +11,9 @@
 use std::io::{self, BufRead, BufWriter, Read, Write};
 use std::process::ExitCode;
 
-use karst_match::{MAX_LINE_BYTES, match_line};
+mod matcher;
+
+use matcher::{MAX_LINE_BYTES, match_line};
 
 fn main() -> ExitCode {
     match run() {

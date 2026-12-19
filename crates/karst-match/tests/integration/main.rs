@@ -5,10 +5,13 @@ use std::process::{Command, Output, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use karst_match::MAX_LINE_BYTES;
 use serde_json::Value;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+/// The program's line limit, `MAX_LINE_BYTES` in `src/matcher.rs`. The program has no library
+/// to import it from; a unit test there fails if the limit stops being this number.
+const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
 
 /// Runs the program with `input` on standard input. The input is written from another thread,
 /// so a long output can't block it.
