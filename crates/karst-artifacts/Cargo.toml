@@ -18,6 +18,8 @@ karst-sandbox = { path = "../karst-sandbox" }
 flate2.workspace = true
 # O_NOFOLLOW and O_NONBLOCK for the tree detector's opens (`catalog::detect`).
 libc.workspace = true
+# zstd-compressed image layers (`extract`).
+ruzstd.workspace = true
 # The syft-json reader (`catalog::syftjson`).
 serde.workspace = true
 serde_json.workspace = true

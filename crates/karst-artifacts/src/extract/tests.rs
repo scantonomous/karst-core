@@ -676,19 +676,148 @@ fn a_gzip_crc_mismatch_contributes_nothing() -> TestResult {
     Ok(())
 }
 
+// ---- zstd ------------------------------------------------------------------------------------
+
+/// What `zstd -3` 1.5.7 writes for `numbers()`: compressed blocks and a checksum.
+const NUMBERS_ZST: &str = "\
+    28b52ffd640007b50600a6942c1590191473588a075eb9dbb9bbbbbb7b35ce05f3ae052e0023002300175b5c31\
+    c5134b1c71e31cbfed9a9ee5e88020a090b0301460a844a303b52d91b5ed9080503060b0701040a0501034d143\
+    0b1d74e99c71bed9e69a699e59e6983ba78cf2c926974cf2c822875c39638c03cb1d77efb4d13edbecb2c91e5b\
+    ecb06b678df5d556574df5d45247dd3a69a48f36ba0237c7fc72cb2ba77c72c9236f9e38e2871b5e38e1830b1e\
+    78f1bcf1bedbeebae99e0b0b0046e43f80e82e611e11cb1a085041bc213500a4e356f809638063e5323581247e\
+    d1e2e1";
+
+fn numbers() -> Vec<u8> {
+    let lines: String = (1..=100).map(|n| format!("{n}\n")).collect();
+    Tar::default()
+        .file("etc/numbers", lines.as_bytes())
+        .finish()
+}
+
+fn numbers_zst() -> Result2<Vec<u8>> {
+    (0..NUMBERS_ZST.len())
+        .step_by(2)
+        .map(|at| Ok(u8::from_str_radix(&NUMBERS_ZST[at..at + 2], 16)?))
+        .collect()
+}
+
+/// `bytes` as one zstd frame of uncompressed blocks, for a window of 2^`window_log` bytes.
+fn zstd_stored(bytes: &[u8], window_log: u8) -> Vec<u8> {
+    let mut frame = vec![0x28, 0xb5, 0x2f, 0xfd, 0, (window_log - 10) << 3];
+    for block in bytes.chunks(1000) {
+        frame.extend(&((block.len() as u32) << 3).to_le_bytes()[..3]);
+        frame.extend(block);
+    }
+    // The last block, empty.
+    frame.extend([1, 0, 0]);
+    frame
+}
+
+/// A skippable frame, as the ones holding a zstd:chunked layer's index.
+fn zstd_skippable(content: &[u8]) -> Vec<u8> {
+    let mut frame = 0x184d_2a50u32.to_le_bytes().to_vec();
+    frame.extend((content.len() as u32).to_le_bytes());
+    frame.extend(content);
+    frame
+}
+
 #[test]
-fn zstd_layers_are_a_known_gap() -> TestResult {
+fn a_zstd_layer_is_extracted() -> TestResult {
     let cache = cache("zstd")?;
-    let mut zstd = vec![0x28, 0xb5, 0x2f, 0xfd];
-    zstd.extend([0u8; 64]);
-    let ex = image(
-        &cache,
-        "zstd",
-        &[zstd, Tar::default().file("a", b"1").finish()],
-        &Limits::IMAGE,
-    )?;
-    assert_eq!(paths(&ex), ["a"]);
-    assert!(reason(&ex).contains("zstd"));
+    let ex = image(&cache, "zstd", &[numbers_zst()?], &Limits::IMAGE)?;
+    assert_eq!(reason(&ex), "");
+    assert_eq!(paths(&ex), ["etc/numbers"]);
+    assert_eq!(read(ex.root(), "etc/numbers")?.len(), 292);
+    // The diff ID is of the tar, as the image's configuration has it.
+    let diff_id = Sha256Digest::of(&numbers()).to_string();
+    assert_eq!(ex.map().diff_ids, [Some(diff_id)]);
+    Ok(())
+}
+
+#[test]
+fn every_frame_of_a_zstd_layer_is_read() -> TestResult {
+    let cache = cache("zstd-frames")?;
+    let tar = Tar::default()
+        .file("a", &[b'a'; 3000])
+        .file("b", b"2")
+        .finish();
+    let (first, rest) = tar.split_at(1500);
+    let layer = [
+        // pzstd writes one before each frame.
+        zstd_skippable(b"a size"),
+        zstd_stored(first, 20),
+        zstd_skippable(b"an index"),
+        zstd_stored(b"", 20),
+        zstd_stored(rest, 20),
+        zstd_skippable(&[0; 20_000]),
+    ]
+    .concat();
+    let ex = image(&cache, "zstd-frames", &[layer], &Limits::IMAGE)?;
+    assert_eq!(reason(&ex), "");
+    assert_eq!(paths(&ex), ["a", "b"]);
+    assert_eq!(read(ex.root(), "a")?, [b'a'; 3000]);
+    let diff_id = Sha256Digest::of(&tar).to_string();
+    assert_eq!(ex.map().diff_ids, [Some(diff_id)]);
+    Ok(())
+}
+
+#[test]
+fn a_broken_zstd_layer_contributes_nothing() -> TestResult {
+    let cache = cache("zstd-broken")?;
+    let first = Tar::default().file("keep", b"1").finish();
+    let whole = zstd_stored(&Tar::default().file("lost", b"2").finish(), 20);
+    let cut = |bytes: &[u8], by: usize| bytes[..bytes.len() - by].to_vec();
+    let cases = [
+        ("cut in a block", cut(&whole, 100), "truncated"),
+        ("without its last block", cut(&whole, 3), "truncated"),
+        ("cut in its checksum", cut(&numbers_zst()?, 2), "truncated"),
+        (
+            "cut in a skippable frame",
+            cut(&[whole.clone(), zstd_skippable(b"index")].concat(), 1),
+            "truncated",
+        ),
+        (
+            "followed by other bytes",
+            [whole.clone(), b"other bytes".to_vec()].concat(),
+            "corrupt",
+        ),
+        (
+            "with a reserved block type",
+            [&whole[..6], &[7, 0, 0]].concat(),
+            "corrupt",
+        ),
+        ("with a 1 GiB window", zstd_stored(b"", 30), "more memory"),
+    ];
+    for (what, second, why) in cases {
+        let ex = image(&cache, what, &[first.clone(), second], &Limits::IMAGE)?;
+        assert_eq!(paths(&ex), ["keep"], "{what}");
+        assert!(reason(&ex).contains(why), "{what}: {}", reason(&ex));
+        assert!(!ex.root().join("lost").exists(), "{what}");
+        assert_eq!(ex.map().diff_ids.get(1), Some(&None), "{what}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_zstd_bomb_stops_at_the_decompressed_size_cap() -> TestResult {
+    let cache = cache("zstd-size")?;
+    // A tar header for 64 MiB, then blocks that each repeat one zero byte 128 KiB times.
+    let mut header = Tar::default();
+    header.header(b"zeros", b'0', 64 * 1024 * 1024, 0o644, b"");
+    let mut bomb = zstd_stored(&header.0, 20);
+    bomb.truncate(bomb.len() - 3);
+    for _ in 0..512 {
+        bomb.extend(&((((128 * 1024) << 3) | 2) as u32).to_le_bytes()[..3]);
+        bomb.push(0);
+    }
+    bomb.extend([1, 0, 0]);
+    let limits = Limits {
+        max_total_bytes: 1024 * 1024,
+        ..Limits::IMAGE
+    };
+    let ex = image(&cache, "zstd-size", &[bomb], &limits)?;
+    assert!(paths(&ex).is_empty());
+    assert!(reason(&ex).contains("total-size cap"), "{}", reason(&ex));
     Ok(())
 }
 
