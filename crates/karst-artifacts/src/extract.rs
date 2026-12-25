@@ -62,6 +62,7 @@ mod path;
 mod tar;
 mod tree;
 mod zip;
+mod zstd;
 
 #[cfg(test)]
 mod tests;
@@ -91,15 +92,15 @@ pub use zip::{
     DirectorySize, EntriesRead, EntryContent, EntryLimits, ZIP_ENTRY_COST, ZipReadError,
     read_entries,
 };
+use zstd::{ZstdDecoder, is_zstd};
 
 /// Bumped whenever extraction would produce a different map from the same input: a cached map
 /// from another version is extracted again.
-const FORMAT: &str = "karst-extracted 5";
+const FORMAT: &str = "karst-extracted 6";
 const MAP: &str = "map";
 const ROOT: &str = "root";
 
 const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];
-const ZSTD_MAGIC: [u8; 4] = [0x28, 0xb5, 0x2f, 0xfd];
 
 const MIB: u64 = 1024 * 1024;
 const GIB: u64 = 1024 * MIB;
@@ -478,10 +479,9 @@ pub fn extract_zip(
 /// blobs' digests in manifest order) applied in order, or returns the cached extraction.
 ///
 /// A layer that can't be applied (not in the cache because the fetch skipped it or failed,
-/// zstd-compressed, corrupt, truncated, failing its gzip checksum) contributes no files and has
-/// no diff ID, and the map is partial; later layers still apply. A cap stops the extraction
-/// where it is hit. A cached extraction made while a layer was missing is redone once the layer
-/// is in the cache.
+/// corrupt, truncated, failing its gzip checksum) contributes no files and has no diff ID, and
+/// the map is partial; later layers still apply. A cap stops the extraction where it is hit. A
+/// cached extraction made while a layer was missing is redone once the layer is in the cache.
 pub fn extract_image(
     cache: &BlobCache,
     manifest: &Sha256Digest,
@@ -517,9 +517,6 @@ pub fn extract_image(
                     *slot = Some(diff_id);
                 }
             }
-            Err(LayerFailure::Zstd) => tree.note(format!(
-                "layer {digest} is zstd-compressed, which Karst does not extract"
-            )),
             Err(LayerFailure::Bad(why)) => {
                 tree.drop_layer(i)?;
                 tree.note(format!(
@@ -693,14 +690,13 @@ fn composition_key(layers: &[Sha256Digest], package: Option<&Sha256Digest>) -> S
 // ---- image layers ----------------------------------------------------------------------------
 
 enum LayerFailure {
-    Zstd,
     Bad(&'static str),
     Cap(&'static str),
     Disk(CacheError),
 }
 
-/// A reader that fails, rather than ending, once more than its budget is read: flate2 never
-/// limits its output, so decompression bombs are bounded here, on the decompressed side.
+/// A reader that fails, rather than ending, once more than its budget is read: the decoders never
+/// limit their output, so decompression bombs are bounded here, on the decompressed side.
 struct Capped<R> {
     inner: R,
     remaining: u64,
@@ -749,6 +745,9 @@ fn describe(e: &io::Error) -> &'static str {
         io::ErrorKind::InvalidInput | io::ErrorKind::InvalidData => {
             "the stream is corrupt or fails its checksum"
         }
+        io::ErrorKind::Unsupported => {
+            "its zstd compression needs a dictionary, or more memory than Karst allows"
+        }
         _ => "the stream could not be read",
     }
 }
@@ -765,8 +764,8 @@ fn apply_layer(
     let head = buffered
         .fill_buf()
         .map_err(|e| LayerFailure::Disk(io_error("read", blob)(e)))?;
-    let stream: Box<dyn Read> = if head.starts_with(&ZSTD_MAGIC) {
-        return Err(LayerFailure::Zstd);
+    let stream: Box<dyn Read> = if is_zstd(head) {
+        Box::new(ZstdDecoder::new(buffered))
     } else if head.starts_with(&GZIP_MAGIC) {
         // Every member, as Go's gzip reader (which wrote nearly every layer) reads them.
         Box::new(MultiGzDecoder::new(buffered))
@@ -1011,7 +1010,7 @@ fn load(
 // Lines of space-separated fields; every byte string is hex, so nothing an archive names can
 // break a line:
 //
-//   karst-extracted 5
+//   karst-extracted 6
 //   kind <zip|image|lambda>
 //   limits <max_total_bytes> <max_files> <max_file_bytes> <max_path_bytes>
 //   input <sha256 hex> <present|missing>        one per input, in order

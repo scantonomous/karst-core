@@ -220,6 +220,12 @@ criteria = "safe-to-deploy"
 version = "0.8.5"
 notes = "Full review: every unsafe block and every non-test use of the filesystem, network, processes, environment, FFI and include! read, and build-time code read in full."
 
+[[audits.ruzstd]]
+who = "Scantonomous"
+criteria = "safe-to-deploy"
+version = "0.9.1"
+notes = "Every unsafe block and every non-test use of the filesystem, network, processes, environment and FFI read; no build script. The decoder was read line by line, except parts of the FSE and Huffman table decoders. The encoder, which these crates do not call, was only searched for unsafe code and I/O (none). Used with default-features = false and the std feature: no dependencies, and frame checksums are not verified. Windows above 128 MiB are refused before memory is allocated."
+
 [[audits.schannel]]
 who = "Scantonomous"
 criteria = "safe-to-deploy"

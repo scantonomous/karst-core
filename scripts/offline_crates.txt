@@ -57,3 +57,6 @@ miniz_oxide
 adler2
 crc32fast
 simd-adler32
+
+# karst-artifacts: zstd, pure Rust. No dependencies and no I/O beyond the reader it is given.
+ruzstd
